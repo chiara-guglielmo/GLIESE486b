@@ -70,22 +70,22 @@ daneel -d cnn
 daneel -i examples/CNN_parameters.yaml -d cnn
 
 # Classify light curves using the pretrained CNN
-daneel -p tess_data.csv
+daneel -p data/tess_data.csv
 
 # Classify light curves and save the predictions
-daneel -p tess_data.csv -o
+daneel -p data/tess_data.csv -o
 
 # Train the GAN using the default configuration
-daneel -g
+daneel -dr
 
 # Train the GAN using the default configuration and save all results
-daneel -g -o
+daneel -dr -o
 
 # Train the GAN using a custom configuration
-daneel -i examples/GAN_parameters.yaml -g
+daneel -i examples/GAN_parameters.yaml -dr
 
 # Train the GAN using a custom configuration and save all results
-daneel -i examples/GAN_parameters.yaml -g -o
+daneel -i examples/GAN_parameters.yaml -dr -o
 
 # Classify GAN-generated light curves using the pretrained CNN
 daneel -p GAN_generated_curves.csv -o

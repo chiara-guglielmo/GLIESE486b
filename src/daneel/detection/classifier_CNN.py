@@ -90,8 +90,6 @@ class CNN_classifier:
         else:
             if torch.cuda.is_available():
                 self.device = torch.device('cuda:0')
-            elif hasattr(torch.backends, 'mps') and torch.backends.mps.is_available():
-                self.device = torch.device('mps')
             else:
                 self.device = torch.device('cpu')
         print(f"Computer device used: {self.device}")

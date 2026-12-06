@@ -1,0 +1,27 @@
+# Planetary, stellar and atmospheric parameters and output filename for Forward Model
+
+FM_params:
+  
+# Planetary parameters
+  planet_name: "GJ 486 b"        # Planet name
+  planet_radius: 0.115           # Planet radius (R_Jupiter)
+  planet_mass: 0.0088            # Planet mass (M_Jupiter) 
+
+# Stellar parameters
+  star_radius: 0.3243            # Star radius (R_Sun)
+  star_mass: 0.3120              # Star mass (M_Sun)
+  star_temp: 3300.0              # Star effective temperature (K)
+
+# Atmospheric parameters
+  atm_temp: 696.3                # Atmospheric temperature (K)
+  atm_min_pressure: 1e-0         # Minimal atmospheric pressure (Pa)
+  atm_max_pressure: 1e6          # Maximal atmospheric pressure (Pa)
+  
+# Gas abundances in mixing ratios
+  H2O: "random"
+  CH4: "random"
+  CO2: "random"
+  CO: "random"
+
+# Fixing the output file
+  output_file: "GJ486b_assignment3_taskA_spectrum.dat"

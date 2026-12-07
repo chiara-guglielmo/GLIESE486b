@@ -16,11 +16,16 @@ from taurex.pressure import SimplePressureProfile
 from taurex.chemistry import TaurexChemistry, ConstantGas
 from taurex.model import TransmissionModel
 from taurex.contributions import AbsorptionContribution, CIAContribution, RayleighContribution
+from taurex.binning import SimpleBinner
 
 # Set path to molecular cross-sections and collisional-induced absorption
 OpacityCache().clear_cache()
 OpacityCache().set_opacity_path("/home/chiara/comp_astro/atmosphere/xsecs")
 CIACache().set_cia_path("/home/chiara/comp_astro/atmosphere/cia/hitran")
+
+# Reproducibility
+RANDOM_STATE = 42
+np.random.seed(RANDOM_STATE)
 
 class ForwardModel:
     """Class implementing a Forward Model."""
@@ -60,14 +65,14 @@ class ForwardModel:
 
         self.parameters = {
             # Planet
-            "planet_name" : fm_parameters.get("planet_name", 'GJ 486 b'),
+            "planet_name" : fm_parameters.get("planet_name", 'GJ486b'),
             "planet_radius" : fm_parameters.get("planet_radius", 0.115),  # In Jupiter radii
             "planet_mass" : fm_parameters.get("planet_mass", 0.0088),  # In Jupiter masses
             # Star
             "star_temperature" : fm_parameters.get("star_temp", 3300.0),  # In Kelvin
             "star_radius" : fm_parameters.get("star_radius", 0.328),  # In solar radii
             # Atmosphere
-            "T" : fm_parameters.get("atm_temp", 700.0),  # In Kelvin
+            "atm_temp" : fm_parameters.get("atm_temp", 700.0),  # In Kelvin
             "HeH2_ratio": fm_parameters.get("HeH2_ratio", 0.172),
             "atm_min_pressure": float(fm_parameters.get("atm_min_pressure", 1e-0)),  # In Pascal
             "atm_max_pressure": float(fm_parameters.get("atm_max_pressure", 1e6)),  # In Pascal
@@ -95,7 +100,7 @@ class ForwardModel:
         star = BlackbodyStar(temperature=self.parameters["star_temperature"], radius=self.parameters["star_radius"])
 
         # Define a temperature and pressure profile
-        T_profile = Isothermal(T=self.parameters["T"])
+        T_profile = Isothermal(T=self.parameters["atm_temp"])
         P_profile = SimplePressureProfile(
             nlayers=self.parameters["n_layers"],
             atm_min_pressure=self.parameters["atm_min_pressure"],
@@ -145,6 +150,29 @@ class ForwardModel:
 
         return wavelength, rprs
 
+    def bin_spectrum(self):
+        """
+        Bin the synthetic transmission spectrum.
+        """
+
+        wavelength, rprs = self.run_transmission_model()
+
+        wngrid = np.sort(10000/np.logspace(np.log10(wavelength.min()), np.log10(wavelength.max()), 100))
+        bn = SimpleBinner(wngrid=wngrid)
+
+        bin_wn, bin_rprs, _, _ = bn.bin_model(self.transmission_model.model(wngrid=wngrid))
+
+        # Converting the wavenumber in wavelength
+        binned_wavelength = 10000/bin_wn
+
+        # To make sure that the wavelengths are growing
+        idx = np.argsort(wavelength)
+        wavelength = wavelength[idx]
+        rprs = rprs[idx]
+
+        return binned_wavelength, bin_rprs
+
+
     def save_spectrum(self):
         """
         Save model spectrum.
@@ -152,12 +180,12 @@ class ForwardModel:
 
         print("SAVING THE SPECTRUM")
 
-        wavelength, rprs = self.run_transmission_model()
+        wavelength, rprs = self.bin_spectrum()
 
         # Determining the uncertainity values in 10 ppm or 10^(-5) in fractional transit depth
         uncertainty = np.ones(len(rprs))*1e-5
 
-        # Generating, plotting and saving the spectrum
+        # Generating, plotting and saving the binned spectrum
         spectrum = np.column_stack([wavelength, rprs, uncertainty])
 
         plt.plot(wavelength, rprs)
@@ -169,11 +197,27 @@ class ForwardModel:
         plt.close()
 
         # Saving the spectrum to with the name selected in the YAML configuration
-        np.savetxt(self.parameters["output_file"],spectrum)
+        np.savetxt(self.parameters["output_file"], spectrum, header="wavelength transit_depth uncertainty")
         print(f"Spectrum saved to: {self.parameters['output_file']}")
 
-        # Generating and saving a file containing the parameters used for the model
+        return uncertainty, spectrum
 
+    def save_parameters(self):
+        """
+        Save model parameters.
+        """
+
+        filename = (f"{self.parameters['planet_name']}""_assignment3_taskA_parameters.txt")
+
+        with open(filename, "w") as f:
+
+            f.write("Forward-model parameters\n")
+            f.write("========================\n\n")
+
+            for key, value in self.parameters.items():
+                f.write(f"{key}: {value}\n")
+
+        print(f"Parameters saved to: {filename}")
 
 if __name__ == "__main__":
 
@@ -185,5 +229,6 @@ if __name__ == "__main__":
     model = ForwardModel(config)
 
     model.save_spectrum()
+    model.save_parameters()
 
 

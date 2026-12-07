@@ -3,7 +3,7 @@
 FM_params:
   
 # Planetary parameters
-  planet_name: "GJ 486 b"        # Planet name
+  planet_name: "GJ486b"        # Planet name
   planet_radius: 0.115           # Planet radius (R_Jupiter)
   planet_mass: 0.0088            # Planet mass (M_Jupiter) 
 

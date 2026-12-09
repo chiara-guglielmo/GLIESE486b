@@ -82,6 +82,7 @@ class ForwardModel:
             "CO2" : get_abundance(fm_parameters.get("CO2"), default="random"),
             "CO" : get_abundance(fm_parameters.get("CO"), default="random"),
             "n_layers" : int(fm_parameters.get("n_layers", 30)),
+            "fit_range": fm_parameters.get("fit_range", None),
             "output_file": fm_parameters.get("output_file","spectrum.dat")
         }
 
@@ -202,10 +203,10 @@ class ForwardModel:
 
         Returns
         -------
-        uncertainity: ndarray
-            Uncertainity values associated to each point of the spectrum.
+        uncertainty: ndarray
+            Uncertainty values associated to each point of the spectrum.
         spectrum: ndarray
-            Array containing the wavelengths, and corresponding transit depths and uncertainities.
+            Array containing the wavelengths, and corresponding transit depths and uncertainties.
         """
 
         print("SAVING THE SPECTRUM")
@@ -243,7 +244,7 @@ class ForwardModel:
 
         with open(filename, "w") as f:
 
-            f.write("Forward-model parameters\n")
+            f.write("Forward Model parameters\n")
             f.write("========================\n\n")
 
             for key, value in self.parameters.items():

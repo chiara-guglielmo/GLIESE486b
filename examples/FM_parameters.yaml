@@ -23,5 +23,8 @@ FM_params:
   CO2: "random"
   CO: "random"
 
+# Extremes of the binned spectrum (useful for comparing the simulated spectrum with a real one)
+  fit_range: [3,5]
+
 # Fixing the output file
   output_file: "GJ486b_assignment3_taskA_spectrum.dat"

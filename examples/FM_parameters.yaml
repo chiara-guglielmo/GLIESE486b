@@ -23,6 +23,9 @@ FM_params:
   CO2: "random"
   CO: "random"
 
+# Choosing to bin the spectrum
+  apply_binning: true
+
 # Extremes of the binned spectrum (useful for comparing the simulated spectrum with a real one)
   fit_range: [3,5]
 

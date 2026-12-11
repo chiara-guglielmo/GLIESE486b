@@ -36,9 +36,9 @@ class ForwardModel:
     
         Parameters
         ----------
-        config : dict
+        config: dict
             Configuration dictionary loaded from the YAML parameters file, containing:
-            - FM_params : dict
+            - FM_params: dict
                 Planetary, stellar, atmospheric and output parameters. 
                 If no values are provided for a given parameter in the dictionary,
                 a default parameter of planet GJ 486 b is used. 
@@ -49,9 +49,7 @@ class ForwardModel:
         self.config = config
 
         # Importing parameters from the configuration file
-        fm_parameters = config.get("FM_params")
-        if fm_parameters is None:
-            raise ValueError("FM_params must be specified in the YAML configuration.")
+        fm_parameters = config.get("FM_params") or {}
 
         # Randomizing abundances if they are not stored in the YAML configuration.
         def get_abundance(value, default=None):
@@ -66,23 +64,25 @@ class ForwardModel:
         self.parameters = {
             # Planet
             "planet_name" : fm_parameters.get("planet_name", 'GJ486b'),
-            "planet_radius" : fm_parameters.get("planet_radius", 0.115),  # In Jupiter radii
-            "planet_mass" : fm_parameters.get("planet_mass", 0.0088),  # In Jupiter masses
+            "planet_radius" : fm_parameters.get("planet_radius", 0.117),  # In Jupiter radii
+            "planet_mass" : fm_parameters.get("planet_mass", 0.0087),  # In Jupiter masses
             # Star
-            "star_temperature" : fm_parameters.get("star_temp", 3300.0),  # In Kelvin
+            "planet_sma" : fm_parameters.get("planet_sma", 0.01714),  # Planet semi major axis from parent star, in AU
+            "star_temperature" : fm_parameters.get("star_temp", 3317.0),  # In Kelvin
             "star_radius" : fm_parameters.get("star_radius", 0.328),  # In solar radii
             # Atmosphere
             "atm_temp" : fm_parameters.get("atm_temp", 700.0),  # In Kelvin
-            "HeH2_ratio": fm_parameters.get("HeH2_ratio", 0.172),
-            "atm_min_pressure": float(fm_parameters.get("atm_min_pressure", 1e-0)),  # In Pascal
+            "atm_min_pressure": float(fm_parameters.get("atm_min_pressure", 1e-1)),  # In Pascal
             "atm_max_pressure": float(fm_parameters.get("atm_max_pressure", 1e6)),  # In Pascal
             # Chemistry
+            "HeH2_ratio": fm_parameters.get("HeH2_ratio", 0.172),
             "H2O" : get_abundance(fm_parameters.get("H2O"), default="random"),
             "CH4" : get_abundance(fm_parameters.get("CH4",), default="random"),
             "CO2" : get_abundance(fm_parameters.get("CO2"), default="random"),
             "CO" : get_abundance(fm_parameters.get("CO"), default="random"),
-            "n_layers" : int(fm_parameters.get("n_layers", 30)),
+            "n_layers" : int(fm_parameters.get("n_layers", 50)),
             "fit_range": fm_parameters.get("fit_range", None),
+            "apply_binning": fm_parameters.get("apply_binning", True),
             "output_file": fm_parameters.get("output_file","spectrum.dat")
         }
 
@@ -148,9 +148,9 @@ class ForwardModel:
         
         Returns
         -------
-        wavelength : ndarray
+        wavelength: ndarray
             Wavelength grid in micrometres (μm).
-        rprs : ndarray
+        rprs: ndarray
             Resulting transmission spectrum.
         """
 
@@ -163,9 +163,14 @@ class ForwardModel:
 
         return wavelength, rprs
 
-    def bin_spectrum(self):
+    def bin_spectrum(self, apply_binning=True):
         """
-        Bin the synthetic transmission spectrum onto a logarithimic grid.
+        If requested, bin the synthetic transmission spectrum onto a logarithimic grid.
+
+        Parameters
+        ----------
+        apply_binning: True
+            Select to run the binning of the spectrum or not. 
 
         Returns
         -------
@@ -211,7 +216,7 @@ class ForwardModel:
 
         print("SAVING THE SPECTRUM")
 
-        bin_wavelength, bin_rprs = self.bin_spectrum()
+        bin_wavelength, bin_rprs = self.bin_spectrum(apply_binning=self.parameters["apply_binning"])
 
         # Determining the uncertainity values in 10 ppm or 10^(-5) in fractional transit depth
         uncertainty = np.ones(len(bin_rprs))*1e-5
@@ -220,13 +225,15 @@ class ForwardModel:
         spectrum = np.column_stack([bin_wavelength, bin_rprs, uncertainty])
 
         plt.figure(figsize=(7, 4))
-        plt.plot(bin_wavelength, bin_rprs, lw=2)
+        plt.errorbar(bin_wavelength, bin_rprs, uncertainty, fmt="o", markersize=1,
+                     elinewidth=1, capsize=2, color="royalblue", ecolor="gray")
         plt.xscale('log')
         plt.xlabel("Wavelength (μm)")
         plt.ylabel(r"$(R_p/R_s)^2$")
         plt.title(f"Transmission spectrum of {self.parameters['planet_name']}")
         plt.grid(True, linestyle="--", alpha=0.4)
         plt.savefig(f"{self.parameters['planet_name']}_assignment3_taskA_spectrum.png", dpi=300, bbox_inches="tight")
+        print(f"Spectrum plot saved to: {self.parameters['planet_name']}_assignment3_taskA_spectrum.png")
         plt.close()
 
         # Saving the spectrum to with the name selected in the YAML configuration

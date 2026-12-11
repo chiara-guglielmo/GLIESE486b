@@ -18,8 +18,8 @@ from taurex.optimizer.nestle import NestleOptimizer
 
 # Set path to molecular cross-sections and collisional-induced absorption files
 OpacityCache().clear_cache()
-OpacityCache().set_opacity_path("./data/xsecs")
-CIACache().set_cia_path("./data/cia/hitran")
+OpacityCache().set_opacity_path("/home/angyp/CompAstro_Project/Notebooks/atmosphere/xsecs")
+CIACache().set_cia_path("/home/angyp/CompAstro_Project/Notebooks/atmosphere/cia/hitran")
 
 # Definition of a class implementing atmospheric spectra retrieval
 class spectra_retrieval:
@@ -47,6 +47,7 @@ class spectra_retrieval:
             "planet_name" : input_parameters.get("planet_name", 'GJ 486 b'),
             "planet_radius" : input_parameters.get("planet_radius", 0.117),  # In Jupiter radii
             "planet_mass" : input_parameters.get("planet_mass", 0.0087),  # In Jupiter masses
+            "planet_sma" : input_parameters.get("planet_sma", 0.01714),  # Planet semi major axis from parent star, in AU
             "star_temperature" : input_parameters.get("T_star", 3317.0),  # In Kelvin
             "star_radius" : input_parameters.get("star_radius", 0.328),  # In solar radii
             "T" : input_parameters.get("T_atm", 700.0),  # In Kelvin
@@ -55,8 +56,8 @@ class spectra_retrieval:
             "CH4": float(input_parameters.get("CH4") or 1e-10),
             "CO2": float(input_parameters.get("CO2") or 1e-5),
             "CO": float(input_parameters.get("CO") or 1e-10),
-            "atm_min_pressure": float(input_parameters.get("atm_min_pressure") or 1e-1),  # In Pascal
-            "atm_max_pressure": float(input_parameters.get("atm_max_pressure") or 1e6),  # In Pascal
+            "atm_min_pressure": float(input_parameters.get("atm_min_pressure") or 1e-1),  # Minimum pressure of atmosphere (top layer), in Pascal
+            "atm_max_pressure": float(input_parameters.get("atm_max_pressure") or 1e6),  # Maximum pressure of atmosphere (surface), in Pascal
             "n_layers" : input_parameters.get("n_layers", 50)
         }
 

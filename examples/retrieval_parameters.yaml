@@ -4,6 +4,7 @@ fitting_parameters:
   planet_name: 'GJ 486 b'
   planet_radius: 0.117  # In Jupiter radii
   planet_mass: 0.0087  # In Jupiter masses
+  planet_sma : 0.01714  # Planet semi major axis from parent star, in AU
   star_temperature: 3317.0  # In Kelvin
   star_radius: 0.328  # In solar radii
   T_atm: 700.0  # In Kelvin
@@ -12,8 +13,8 @@ fitting_parameters:
   CH4: 1e-10
   CO2: 1e-5
   CO: 1e-10
-  atm_min_pressure: 1e-1
-  atm_max_pressure: 1e6
+  atm_min_pressure: 1e-1  # Minimum pressure of atmosphere (top layer), in Pascal
+  atm_max_pressure: 1e6  # Maximum pressure of atmosphere (surface), in Pascal
   n_layers: 50
 
 output_path: null

@@ -4,9 +4,10 @@ from .detection.dataset import DataSetCreation
 from .detection.transit import transit
 from .detection.classifier_RandomForest import RandomForest_classifier
 from .detection.classifier_CNN import CNN_classifier
+from .detection.GAN import GAN
+from .detection.retrieval import spectra_retrieval
 from .parameters.parameters import Parameters
 from pathlib import Path
-from .detection.GAN import GAN
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -49,6 +50,8 @@ def main():
 
     parser.add_argument("-d", "--detection", choices=["rf", "cnn"], default=None, help="Run exoplanet detection through Random Forest classifier ('rf') or CNN ('cnn')")
 
+    parser.add_argument("-a", "--atmosphere", choices=["model", "retrieve"], default=None, help="Generate a transmission spectrum (forward model), and retrieve parameters from an input spectrum (inverse model)")
+
     parser.add_argument("-o", "--output", action="store_true", help="Save the output in the current working directory")
 
     parser.add_argument("-p", "--predict", type=str, default=None, metavar="CSV", help="Classify light curves from a CSV file using a pretrained CNN")
@@ -79,7 +82,7 @@ def main():
 
         transit(transit_params_list, save=args.output)
 
-        # Handle detection through Random Forest
+    # Handle detection through Random Forest
     if args.detection == "rf":
 
         yaml_file = get_config_path(
@@ -157,6 +160,19 @@ def main():
         )
 
         GAN(config=config).run(save=args.output)
+
+    # Handle retrieval from transmission spectra
+    if args.atmosphere == "retrieve":
+        if args.input is not None:
+
+            yaml_file = args.input[0] if isinstance(args.input, list) else args.input
+            parameters = Parameters(yaml_file)
+            config = {
+                "spectrum_path" : parameters.get("spectrum_path"),
+                "fitting_parameters" : parameters.get("fitting_parameters", None),
+                "output_path" : parameters.get("output_path", None)
+            }
+        spectra_retrieval(config).plot_posterior()    
 
 
 if __name__ == "__main__":

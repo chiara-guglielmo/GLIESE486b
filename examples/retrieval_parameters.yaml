@@ -1,0 +1,19 @@
+spectrum_path: "./GJ486b_spectrum_assignment3_taskB.dat"
+
+fitting_parameters:
+  planet_name: 'GJ 486 b'
+  planet_radius: 0.117  # In Jupiter radii
+  planet_mass: 0.0087  # In Jupiter masses
+  star_temperature: 3317.0  # In Kelvin
+  star_radius: 0.328  # In solar radii
+  T_atm: 700.0  # In Kelvin
+  HeH2_ratio: 0.172
+  H2O: 1e-2
+  CH4: 1e-10
+  CO2: 1e-5
+  CO: 1e-10
+  atm_min_pressure: 1e-1
+  atm_max_pressure: 1e6
+  n_layers: 50
+
+output_path: null

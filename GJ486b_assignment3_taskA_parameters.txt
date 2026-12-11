@@ -1,0 +1,21 @@
+Forward Model parameters
+========================
+
+planet_name: GJ486b
+planet_radius: 0.115
+planet_mass: 0.0088
+planet_sma: 0.01714
+star_temperature: 3300.0
+star_radius: 0.3243
+atm_temp: 696.3
+atm_min_pressure: 1.0
+atm_max_pressure: 1000000.0
+HeH2_ratio: 0.172
+H2O: 1.7670169402947927e-06
+CH4: 0.0050615768887523034
+CO2: 0.0002465832945854911
+CO: 3.90796715682288e-05
+n_layers: 50
+fit_range: [3, 5]
+apply_binning: True
+output_file: GJ486b_assignment3_taskA_spectrum.dat

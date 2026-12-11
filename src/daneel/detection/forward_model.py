@@ -182,6 +182,9 @@ class ForwardModel:
 
         wavelength, rprs = self.run_transmission_model()
 
+        if not apply_binning:
+            return wavelength, rprs
+
         # Generating a grid
 
         if self.parameters.get("fit_range"):

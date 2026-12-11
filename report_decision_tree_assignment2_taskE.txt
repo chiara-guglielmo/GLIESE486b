@@ -1,0 +1,131 @@
+Running Configuration 1: {'max_depth': 5, 'min_samples_split': 10, 'min_samples_leaf': 5, 'max_features': None, 'class_weight': None, 'random_state': 42}
+
+Tree depth: 5
+Number of leaves: 21
+
+THRESHOLD OPTIMIZATION AND EVALUATION
+Optimal threshold: 0.4000 (default=0.5)
+At this threshold: TPR=0.8283, FPR=0.2473
+AUC-ROC: 0.7746
+Accuracy @0.5: 0.7604 (76.04%)
+Accuracy @0.4000: 0.7917 (79.17%)
+              precision    recall  f1-score   support
+
+  Non-Planet     0.8046    0.7527    0.7778        93
+      Planet     0.7810    0.8283    0.8039        99
+
+    accuracy                         0.7917       192
+   macro avg     0.7928    0.7905    0.7908       192
+weighted avg     0.7924    0.7917    0.7913       192
+
+CONFUSION MATRIX EVALUATION
+Confusion Matrix @ threshold 0.400)
+                    Pred: Non-Planet  Pred: Planet
+Actual: Non-Planet                70            23
+Actual: Planet                    17            82
+
+==============================
+Running Configuration 2: {'max_depth': 100, 'min_samples_split': 10, 'min_samples_leaf': 5, 'max_features': None, 'class_weight': None, 'random_state': 42}
+
+Tree depth: 11
+Number of leaves: 46
+
+THRESHOLD OPTIMIZATION AND EVALUATION
+Optimal threshold: 0.1667 (default=0.5)
+At this threshold: TPR=0.8586, FPR=0.3226
+AUC-ROC: 0.7674
+Accuracy @0.5: 0.7188 (71.88%)
+Accuracy @0.1667: 0.7708 (77.08%)
+              precision    recall  f1-score   support
+
+  Non-Planet     0.8182    0.6774    0.7412        93
+      Planet     0.7391    0.8586    0.7944        99
+
+    accuracy                         0.7708       192
+   macro avg     0.7787    0.7680    0.7678       192
+weighted avg     0.7774    0.7708    0.7686       192
+
+CONFUSION MATRIX EVALUATION
+Confusion Matrix @ threshold 0.167)
+                    Pred: Non-Planet  Pred: Planet
+Actual: Non-Planet                63            30
+Actual: Planet                    14            85
+
+==============================
+Running Configuration 3: {'max_depth': 15, 'min_samples_split': 100, 'min_samples_leaf': 5, 'max_features': None, 'class_weight': None, 'random_state': 42}
+
+Tree depth: 10
+Number of leaves: 21
+
+THRESHOLD OPTIMIZATION AND EVALUATION
+Optimal threshold: 0.4000 (default=0.5)
+At this threshold: TPR=0.8384, FPR=0.3333
+AUC-ROC: 0.7854
+Accuracy @0.5: 0.7396 (73.96%)
+Accuracy @0.4000: 0.7552 (75.52%)
+              precision    recall  f1-score   support
+
+  Non-Planet     0.7949    0.6667    0.7251        93
+      Planet     0.7281    0.8384    0.7793        99
+
+    accuracy                         0.7552       192
+   macro avg     0.7615    0.7525    0.7522       192
+weighted avg     0.7604    0.7552    0.7531       192
+
+CONFUSION MATRIX EVALUATION
+Confusion Matrix @ threshold 0.400)
+                    Pred: Non-Planet  Pred: Planet
+Actual: Non-Planet                62            31
+Actual: Planet                    16            83
+
+==============================
+Running Configuration 4: {'max_depth': 10, 'min_samples_split': 10, 'min_samples_leaf': 100, 'max_features': None, 'class_weight': None, 'random_state': 42}
+
+Tree depth: 3
+Number of leaves: 6
+
+THRESHOLD OPTIMIZATION AND EVALUATION
+Optimal threshold: 0.5849 (default=0.5)
+At this threshold: TPR=0.6566, FPR=0.2366
+AUC-ROC: 0.7513
+Accuracy @0.5: 0.7083 (70.83%)
+Accuracy @0.5849: 0.7083 (70.83%)
+              precision    recall  f1-score   support
+
+  Non-Planet     0.6762    0.7634    0.7172        93
+      Planet     0.7471    0.6566    0.6989        99
+
+    accuracy                         0.7083       192
+   macro avg     0.7117    0.7100    0.7080       192
+weighted avg     0.7128    0.7083    0.7078       192
+
+CONFUSION MATRIX EVALUATION
+Confusion Matrix @ threshold 0.585)
+                    Pred: Non-Planet  Pred: Planet
+Actual: Non-Planet                71            22
+Actual: Planet                    34            65
+
+==============================
+HYPERPARAMETERS TUNING
+Best parameters: {'max_depth': 100, 'max_features': None, 'min_samples_leaf': 5, 'min_samples_split': 100}
+
+THRESHOLD OPTIMIZATION AND EVALUATION
+Optimal threshold: 0.4000 (default=0.5)
+At this threshold: TPR=0.8384, FPR=0.3333
+AUC-ROC: 0.7854
+Accuracy @0.5: 0.7396 (73.96%)
+Accuracy @0.4000: 0.7552 (75.52%)
+              precision    recall  f1-score   support
+
+  Non-Planet     0.7949    0.6667    0.7251        93
+      Planet     0.7281    0.8384    0.7793        99
+
+    accuracy                         0.7552       192
+   macro avg     0.7615    0.7525    0.7522       192
+weighted avg     0.7604    0.7552    0.7531       192
+
+CONFUSION MATRIX EVALUATION
+Confusion Matrix @ threshold 0.400)
+                    Pred: Non-Planet  Pred: Planet
+Actual: Non-Planet                62            31
+Actual: Planet                    16            83

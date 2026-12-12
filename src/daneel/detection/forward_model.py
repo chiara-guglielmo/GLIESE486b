@@ -83,7 +83,8 @@ class ForwardModel:
             "n_layers" : int(fm_parameters.get("n_layers", 50)),
             "bin_range": fm_parameters.get("bin_range", None),
             "apply_binning": fm_parameters.get("apply_binning", True),
-            "output_file": fm_parameters.get("output_file","spectrum.dat")
+            "output_file": fm_parameters.get("output_file","spectrum.dat"),
+            "save_parameters": fm_parameters.get("save_parameters", True)
         }
 
         # Define a transmission model
@@ -100,6 +101,36 @@ class ForwardModel:
         """
 
         print("MODEL DEFINITION")
+
+        print("\nForward Model parameters")
+        print("========================")
+
+        print("\nPlanetary parameters")
+        print("--------------------")
+        print(f"planet_name: {self.parameters['planet_name']}")
+        print(f"planet_radius (R_Jup): {self.parameters['planet_radius']}")
+        print(f"planet_mass (M_Jup): {self.parameters['planet_mass']}")
+        print(f"planet_sma (AU): {self.parameters['planet_sma']}")
+
+        print("\nStellar parameters")
+        print("------------------")
+        print(f"star_temperature (K): {self.parameters['star_temperature']}")
+        print(f"star_radius (R_Sun): {self.parameters['star_radius']}")
+
+        print("\nAtmosphere parameters")
+        print("---------------------")
+        print(f"atm_temp (K): {self.parameters['atm_temp']}")
+        print(f"atm_min_pressure (Pa): {self.parameters['atm_min_pressure']}")
+        print(f"atm_max_pressure (Pa): {self.parameters['atm_max_pressure']}")
+        print(f"n_layers: {self.parameters['n_layers']}")
+
+        print("\nChemical abundances")
+        print("-------------------")
+        print(f"H2O (mixing ratio): {self.parameters['H2O']:.3e}")
+        print(f"CH4 (mixing ratio): {self.parameters['CH4']:.3e}")
+        print(f"CO2 (mixing ratio): {self.parameters['CO2']:.3e}")
+        print(f"CO (mixing ratio): {self.parameters['CO']:.3e}")
+        print("========================")
 
         # Model planet and star
         planet = Planet(planet_radius=self.parameters["planet_radius"], planet_mass=self.parameters["planet_mass"])
@@ -169,8 +200,9 @@ class ForwardModel:
 
         Parameters
         ----------
-        apply_binning: True
-            Select to run the binning of the spectrum or not. 
+        apply_binning: bool, optional
+            - True: Bin the spectrum. 
+            - False: Return the original spectrum. 
 
         Returns
         -------
@@ -223,16 +255,16 @@ class ForwardModel:
 
         print("SAVING THE SPECTRUM")
 
-        bin_wavelength, bin_rprs = self.bin_spectrum(apply_binning=self.parameters["apply_binning"])
+        wavelength, rprs = self.bin_spectrum(apply_binning=self.parameters["apply_binning"])
 
         # Determining the uncertainity values in 10 ppm or 10^(-5) in fractional transit depth
-        uncertainty = np.ones(len(bin_rprs))*1e-5
+        uncertainty = np.ones(len(rprs))*1e-5
 
         # Generating, plotting and saving the binned spectrum
-        spectrum = np.column_stack([bin_wavelength, bin_rprs, uncertainty])
+        spectrum = np.column_stack([wavelength, rprs, uncertainty])
 
         plt.figure(figsize=(7, 4))
-        plt.errorbar(bin_wavelength, bin_rprs, uncertainty, fmt="o", markersize=1,
+        plt.errorbar(wavelength, rprs, uncertainty, fmt="o", markersize=1,
                      elinewidth=1, capsize=2, color="royalblue", ecolor="gray")
         plt.xscale('log')
         plt.xlabel("Wavelength (μm)")
@@ -244,15 +276,21 @@ class ForwardModel:
         plt.close()
 
         # Saving the spectrum to with the name selected in the YAML configuration
-        np.savetxt(self.parameters["output_file"], spectrum, header="wavelength transit_depth uncertainty")
+        np.savetxt(self.parameters["output_file"], spectrum, header='Wavelength [μm]   Transit depth [(Rp/Rs)^2]   Uncertainty', fmt=["%.6f", "%.8e", "%.1e"])
         print(f"Spectrum saved to: {self.parameters['output_file']}")
 
         return uncertainty, spectrum
 
     def save_parameters(self):
         """
-        Store and save the Forward Model parameters in a text file.
+        If requested in the YAML file, store and save the Forward Model parameters in a text file.
         """
+
+        if not self.parameters["save_parameters"]:
+            print("Not saving parameters.")
+            return
+
+        print("SAVING PARAMETERS")
 
         filename = (f"{self.parameters['planet_name']}""_assignment3_taskA_parameters.txt")
 
@@ -262,14 +300,14 @@ class ForwardModel:
             f.write("========================\n\n")
 
             f.write("Planetary parameters\n")
-            f.write("-----------------\n")
+            f.write("--------------------\n")
             f.write(f"planet_name: {self.parameters['planet_name']}\n")
             f.write(f"planet_radius (R_Jup): {self.parameters['planet_radius']}\n")
             f.write(f"planet_mass (M_Jup): {self.parameters['planet_mass']}\n")
             f.write(f"planet_sma (AU): {self.parameters['planet_sma']}\n\n")
 
             f.write("Stellar parameters\n")
-            f.write("---------------\n")
+            f.write("------------------\n")
             f.write(f"star_temperature (K): {self.parameters['star_temperature']}\n")
             f.write(f"star_radius (R_Sun): {self.parameters['star_radius']}\n\n")
 

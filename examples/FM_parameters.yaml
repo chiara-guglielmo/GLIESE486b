@@ -31,3 +31,6 @@ FM_params:
 
 # Fixing the output file
   output_file: "GJ486b_assignment3_taskA_spectrum.dat"
+
+# Saving parameters
+  save_parameters: true

@@ -1,6 +1,9 @@
 # Planetary, stellar and atmospheric parameters and output filename for Forward Model
 
 FM_params:
+
+  opacity_path: null
+  cia_path: null
   
 # Planetary parameters
   planet_name: "GJ486b"          # Planet name

@@ -18,11 +18,6 @@ from taurex.model import TransmissionModel
 from taurex.contributions import AbsorptionContribution, CIAContribution, RayleighContribution
 from taurex.binning import SimpleBinner
 
-# Set path to molecular cross-sections and collisional-induced absorption
-OpacityCache().clear_cache()
-OpacityCache().set_opacity_path("/home/chiara/comp_astro/atmosphere/xsecs")
-CIACache().set_cia_path("/home/chiara/comp_astro/atmosphere/cia/hitran")
-
 # Reproducibility
 RANDOM_STATE = 42
 np.random.seed(RANDOM_STATE)
@@ -89,6 +84,63 @@ class ForwardModel:
 
         # Define a transmission model
         self.transmission_model = self.create_transmission_model()
+
+    def configure_cache(self):
+
+        # Retrieve atmospheric database paths from configuration
+        opacity_path = self.config.get("opacity_path")
+        cia_path = self.config.get("cia_path")
+
+        # Use the current working directory as fallback
+        if not opacity_path:
+            opacity_path = Path.cwd() / "xsecs"
+
+        if not cia_path:
+            cia_path = Path.cwd() / "cia" / "hitran"
+
+        # Resolve absolute paths
+        self.opacity_path = Path(opacity_path).expanduser().resolve()
+        self.cia_path = Path(cia_path).expanduser().resolve()
+
+        # Check opacity directory
+        if not self.opacity_path.is_dir():
+            raise FileNotFoundError(
+                f"Opacity directory not found: {self.opacity_path}\n"
+                "Download molecular absorption cross-sections "
+                "compatible with TauREx (e.g. ExoMol HDF5 files).\n"
+                "Place them in './xsecs/' or specify 'opacity_path' "
+                "in the YAML configuration."
+            )
+
+        # Check CIA directory
+        if not self.cia_path.is_dir():
+            raise FileNotFoundError(
+                f"CIA directory not found: {self.cia_path}\n"
+                "Download collision-induced absorption files "
+                "compatible with TauREx (e.g. HITRAN CIA files).\n"
+                "Place them in './cia/hitran/' or specify 'cia_path' "
+                "in the YAML configuration."
+            )
+
+        # Check if directories are empty
+        if not any(self.opacity_path.iterdir()):
+            raise ValueError(
+                f"Opacity directory is empty: {self.opacity_path}"
+            )
+
+        if not any(self.cia_path.iterdir()):
+            raise ValueError(
+                f"CIA directory is empty: {self.cia_path}"
+            )
+
+        # Configure TauREx caches
+        OpacityCache().clear_cache()
+        OpacityCache().set_opacity_path(str(self.opacity_path))
+        CIACache().set_cia_path(str(self.cia_path))
+
+        print("\nATMOSPHERIC DATABASES")
+        print(f"Opacity path: {self.opacity_path}")
+        print(f"CIA path: {self.cia_path}")
 
     def create_transmission_model(self):
         """

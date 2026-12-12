@@ -1,0 +1,23 @@
+For our analysis of GJ486b JWST's transmission spectrum, we referred to the paper "High Tide or Riptide on the Cosmic Shoreline? A Water-rich Atmosphere or Stellar Contamination for the Warm Super-Earth GJ 486b from JWST Observations", Sarah E. Moran et al., The Astrophysical Journal Letters, Volume 948, Number L11, 2023 May 1.
+Physical parameters of the star and the planet not reported in this article are taken from the paper "No Thick Atmosphere on the Terrestrial Exoplanet Gl 486b", M. W. Mansfield et al., The Astrophysical Journal Letters, Volume 975, Issue 1, id.L22, 9 pp.  November 2024 already used for Assignment 1.
+
+STELLAR PARAMETERS
+--------------------------------------------------------------------------------
+- Effective temperature (K): 3317.0
+- Stellar radius (R_sun): 0.328 
+
+PLANETARY PARAMETERS (GJ 486b)
+--------------------------------------------------------------------------------
+- Planet radius (R_Earth): 1.30 (+0.01 / -0.01)
+- Planet mass (M_Jup): 0.0087
+- Equilibrium temperature (K): 645 (+181 / -235)
+- Semi-major axis (AU): 0.01714
+- Atmospheric pressure at the surface (bar, log): -1.27 (+2.27 / -1.69)
+
+ATMOSPHERIC CHEMISTRY (from POSEIDON retrievals on Eureka! data reduction, Figure 6)
+--------------------------------------------------------------------------------
+H2O (mixing ratio, log): -0.00 (+0.00 / -0.06)
+H2 (mixing ratio, log): -6.55 (+4.12 / -3.78)
+CO2 (mixing ratio, log): -8.89 (+2.30 / -2.07)
+CH4 (mixing ratio, log): -7.83 (+2.76 / -2.77)
+CO (mixing ratio, log): -6.73 (+3.92 / -3.46)

@@ -46,6 +46,7 @@ daneel -i <input_file> --transit --output
 - `-d, --detection {cnn}`: Train and evaluate a Convolutional Neural Network for exoplanet detection.
 - `-p, --predict CSV`: Classify light curves from a CSV file using the pretrained Convolutional Neural Network, without retraining the model.
 - `-g, --gan`: Train a Generative Adversarial Network (GAN) and generate synthetic planetary light curves.
+- `-a, --atmosphere {retrieve}`: Retrieve parameters from an input transmission spectrum.
 - `-o, --output`: Enable additional output saving for supported operations in the current working directory.
 
 ### Examples
@@ -89,6 +90,9 @@ daneel -i examples/GAN_parameters.yaml -dr -o
 
 # Classify GAN-generated light curves using the pretrained CNN
 daneel -p GAN_generated_curves.csv -o
+
+# Retrieve parameters from an input transmission spectrum
+daneel -i examples/retrieval_parameters.yaml -a retrieve
 ```
 
 ## Input File Format

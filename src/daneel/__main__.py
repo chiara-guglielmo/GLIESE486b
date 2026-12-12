@@ -4,9 +4,10 @@ from .detection.dataset import DataSetCreation
 from .detection.transit import transit
 from .detection.classifier_RandomForest import RandomForest_classifier
 from .detection.classifier_CNN import CNN_classifier
+from .detection.GAN import GAN
+from .detection.retrieval import spectra_retrieval
 from .parameters.parameters import Parameters
 from pathlib import Path
-from .detection.GAN import GAN
 from .detection.forward_model import ForwardModel
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -82,7 +83,7 @@ def main():
 
         transit(transit_params_list, save=args.output)
 
-        # Handle detection through Random Forest
+    # Handle detection through Random Forest
     if args.detection == "rf":
 
         yaml_file = get_config_path(
@@ -160,6 +161,32 @@ def main():
         )
 
         GAN(config=config).run(save=args.output)
+
+    # Handle retrieval from transmission spectra
+        # Handle retrieval from transmission spectra
+    if args.atmosphere == "retrieve":
+        yaml_file = get_config_path(
+            args.input,
+            "Retrieval_parameters.yaml"
+        )
+
+        parameters = Parameters(str(yaml_file))
+
+        config = {
+            "spectrum_path": resolve_path(parameters.get("spectrum_path")),
+            "fitting_parameters": parameters.get("fitting_parameters", None),
+            "fit_parameters": parameters.get("fit_parameters", None),
+            "opacity_path": resolve_path(parameters.get("opacity_path", None)),
+            "cia_path": resolve_path(parameters.get("cia_path", None)),
+            "output_path": (str(Path.cwd() / "retrieved_spectrum.png") if args.output else parameters.get("output_path", None))
+        }
+
+        try:
+            spectra_retrieval(config).plot_posterior()
+
+        except (FileNotFoundError, ValueError) as e:
+            print(f"\nWARNING: {e}")
+            return  
 
 
     # Handle synthetic spectra generation

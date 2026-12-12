@@ -81,7 +81,7 @@ class ForwardModel:
             "CO2" : get_abundance(fm_parameters.get("CO2"), default="random"),
             "CO" : get_abundance(fm_parameters.get("CO"), default="random"),
             "n_layers" : int(fm_parameters.get("n_layers", 50)),
-            "fit_range": fm_parameters.get("fit_range", None),
+            "bin_range": fm_parameters.get("bin_range", None),
             "apply_binning": fm_parameters.get("apply_binning", True),
             "output_file": fm_parameters.get("output_file","spectrum.dat")
         }
@@ -183,14 +183,18 @@ class ForwardModel:
         wavelength, rprs = self.run_transmission_model()
 
         if not apply_binning:
+            print("The spectrum is not binned.")
             return wavelength, rprs
 
         # Generating a grid
 
-        if self.parameters.get("fit_range"):
-            wmin = self.parameters["fit_range"][0]
-            wmax = self.parameters["fit_range"][1]
+        if self.parameters.get("bin_range"):
+            print("BINNING THE SPECTRUM")
+            print("Binning in range:", self.parameters["bin_range"], "μm")
+            wmin = self.parameters["bin_range"][0]
+            wmax = self.parameters["bin_range"][1]
         else:
+            print("BINNING THE SPECTRUM")
             wmin = wavelength.min()
             wmax = wavelength.max()
 
@@ -257,8 +261,31 @@ class ForwardModel:
             f.write("Forward Model parameters\n")
             f.write("========================\n\n")
 
-            for key, value in self.parameters.items():
-                f.write(f"{key}: {value}\n")
+            f.write("Planetary parameters\n")
+            f.write("-----------------\n")
+            f.write(f"planet_name: {self.parameters['planet_name']}\n")
+            f.write(f"planet_radius (R_Jup): {self.parameters['planet_radius']}\n")
+            f.write(f"planet_mass (M_Jup): {self.parameters['planet_mass']}\n")
+            f.write(f"planet_sma (AU): {self.parameters['planet_sma']}\n\n")
+
+            f.write("Stellar parameters\n")
+            f.write("---------------\n")
+            f.write(f"star_temperature (K): {self.parameters['star_temperature']}\n")
+            f.write(f"star_radius (R_Sun): {self.parameters['star_radius']}\n\n")
+
+            f.write("Atmosphere parameters\n")
+            f.write("---------------------\n")
+            f.write(f"atm_temp (K): {self.parameters['atm_temp']}\n")
+            f.write(f"atm_min_pressure (Pa): {self.parameters['atm_min_pressure']}\n")
+            f.write(f"atm_max_pressure (Pa): {self.parameters['atm_max_pressure']}\n")
+            f.write(f"n_layers: {self.parameters['n_layers']}\n\n")
+
+            f.write("Chemical abundances\n")
+            f.write("-------------------\n")
+            f.write(f"H2O (mixing ratio): {self.parameters['H2O']:.3e}\n")
+            f.write(f"CH4 (mixing ratio): {self.parameters['CH4']:.3e}\n")
+            f.write(f"CO2 (mixing ratio): {self.parameters['CO2']:.3e}\n")
+            f.write(f"CO (mixing ratio): {self.parameters['CO']:.3e}\n")
 
         print(f"Parameters saved to: {filename}")
 

@@ -2,14 +2,14 @@ Forward Model parameters
 ========================
 
 Planetary parameters
------------------
+--------------------
 planet_name: GJ486b
 planet_radius (R_Jup): 0.115
 planet_mass (M_Jup): 0.0088
 planet_sma (AU): 0.01714
 
 Stellar parameters
----------------
+------------------
 star_temperature (K): 3300.0
 star_radius (R_Sun): 0.3243
 

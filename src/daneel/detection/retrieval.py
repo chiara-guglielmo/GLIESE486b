@@ -180,7 +180,7 @@ class spectra_retrieval:
             binned_trdepth = binned_trdepth[::-1]
 
             plt.figure(figsize=(7, 4))
-            plt.errorbar(self.data.wavelengthGrid, self.data.spectrum, self.data.errorBar, fmt="o", markersize=4,
+            plt.errorbar(self.data.wavelengthGrid, self.data.spectrum, self.data.errorBar, fmt="o", markersize=2.5,
                 elinewidth=1, capsize=2, color="royalblue", ecolor="gray")
             plt.plot(binned_wavelenght, binned_trdepth, color="darkorange", lw=2, label='Best fit model')
             plt.xscale('log')

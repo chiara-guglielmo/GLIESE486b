@@ -43,6 +43,9 @@ class ForwardModel:
         
         self.config = config
 
+        # Configure atmospheric databases
+        self.configure_cache()
+
         # Importing parameters from the configuration file
         fm_parameters = config.get("FM_params") or {}
 

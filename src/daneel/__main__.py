@@ -163,7 +163,6 @@ def main():
         GAN(config=config).run(save=args.output)
 
     # Handle retrieval from transmission spectra
-        # Handle retrieval from transmission spectra
     if args.atmosphere == "retrieve":
         yaml_file = get_config_path(
             args.input,
@@ -191,7 +190,6 @@ def main():
 
     # Handle synthetic spectra generation
     if args.atmosphere == "model":
-
         yaml_file = get_config_path(
             args.input,
             "FM_parameters.yaml"
@@ -199,7 +197,13 @@ def main():
 
         parameters = Parameters(str(yaml_file))
 
-        config = {"FM_params": parameters.get("FM_params", {})}
+        fm_params = parameters.get("FM_params", {})
+
+        config = {
+            "FM_params": fm_params,
+            "opacity_path": resolve_path(parameters.get("opacity_path", None)),
+            "cia_path": resolve_path(parameters.get("cia_path", None))
+        }
 
         model = ForwardModel(config)
 

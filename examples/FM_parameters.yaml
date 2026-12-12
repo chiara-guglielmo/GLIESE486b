@@ -1,9 +1,9 @@
+opacity_path: "/home/chiara/comp_astro/atmosphere/xsecs"
+cia_path: "/home/chiara/comp_astro/atmosphere/cia/hitran"
+
 # Planetary, stellar and atmospheric parameters and output filename for Forward Model
 
 FM_params:
-
-  opacity_path: null
-  cia_path: null
   
 # Planetary parameters
   planet_name: "GJ486b"          # Planet name

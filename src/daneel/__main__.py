@@ -162,17 +162,30 @@ def main():
         GAN(config=config).run(save=args.output)
 
     # Handle retrieval from transmission spectra
+        # Handle retrieval from transmission spectra
     if args.atmosphere == "retrieve":
-        if args.input is not None:
+        yaml_file = get_config_path(
+            args.input,
+            "Retrieval_parameters.yaml"
+        )
 
-            yaml_file = args.input[0] if isinstance(args.input, list) else args.input
-            parameters = Parameters(yaml_file)
-            config = {
-                "spectrum_path" : parameters.get("spectrum_path"),
-                "fitting_parameters" : parameters.get("fitting_parameters", None),
-                "output_path" : parameters.get("output_path", None)
-            }
-        spectra_retrieval(config).plot_posterior()    
+        parameters = Parameters(str(yaml_file))
+
+        config = {
+            "spectrum_path": resolve_path(parameters.get("spectrum_path")),
+            "fitting_parameters": parameters.get("fitting_parameters", None),
+            "fit_parameters": parameters.get("fit_parameters", None),
+            "opacity_path": resolve_path(parameters.get("opacity_path", None)),
+            "cia_path": resolve_path(parameters.get("cia_path", None)),
+            "output_path": (str(Path.cwd() / "retrieved_spectrum.png") if args.output else parameters.get("output_path", None))
+        }
+
+        try:
+            spectra_retrieval(config).plot_posterior()
+
+        except (FileNotFoundError, ValueError) as e:
+            print(f"\nWARNING: {e}")
+            return  
 
 
 if __name__ == "__main__":

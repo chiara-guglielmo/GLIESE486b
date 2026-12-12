@@ -16,11 +16,6 @@ from taurex.model import TransmissionModel
 from taurex.contributions import AbsorptionContribution, CIAContribution, RayleighContribution
 from taurex.optimizer.nestle import NestleOptimizer
 
-# Set path to molecular cross-sections and collisional-induced absorption files
-OpacityCache().clear_cache()
-OpacityCache().set_opacity_path("/home/angyp/CompAstro_Project/Notebooks/atmosphere/xsecs")
-CIACache().set_cia_path("/home/angyp/CompAstro_Project/Notebooks/atmosphere/cia/hitran")
-
 # Definition of a class implementing atmospheric spectra retrieval
 class spectra_retrieval:
     """..."""
@@ -31,6 +26,9 @@ class spectra_retrieval:
         """
         
         self.config = config
+        
+        # Configure atmospheric databases
+        self.configure_cache()
 
         # Import spectrum_path from configuration file and define ad ObservedSpectrum object
         input_path = config.get("spectrum_path")
@@ -50,8 +48,8 @@ class spectra_retrieval:
             "planet_sma" : input_parameters.get("planet_sma", 0.01714),  # Planet semi major axis from parent star, in AU
             "star_temperature" : input_parameters.get("T_star", 3317.0),  # In Kelvin
             "star_radius" : input_parameters.get("star_radius", 0.328),  # In solar radii
-            "T" : input_parameters.get("T_atm", 700.0),  # In Kelvin
-            "HeH2_ratio": input_parameters.get("HeH2_ratio", 0.172),
+            "T" : input_parameters.get("T", 700.0),  # In Kelvin
+            "He_H2": input_parameters.get("He_H2", 0.172),
             "H2O": float(input_parameters.get("H2O") or 1e-2),
             "CH4": float(input_parameters.get("CH4") or 1e-10),
             "CO2": float(input_parameters.get("CO2") or 1e-5),
@@ -67,6 +65,63 @@ class spectra_retrieval:
         # Import output_path from the configuration file
         output_path = config.get("output_path")
         self.output = Path(output_path) if output_path is not None else None
+
+    def configure_cache(self):
+
+        # Retrieve atmospheric database paths from configuration
+        opacity_path = self.config.get("opacity_path")
+        cia_path = self.config.get("cia_path")
+
+        # Use the current working directory as fallback
+        if not opacity_path:
+            opacity_path = Path.cwd() / "xsecs"
+
+        if not cia_path:
+            cia_path = Path.cwd() / "cia" / "hitran"
+
+        # Resolve absolute paths
+        self.opacity_path = Path(opacity_path).expanduser().resolve()
+        self.cia_path = Path(cia_path).expanduser().resolve()
+
+        # Check opacity directory
+        if not self.opacity_path.is_dir():
+            raise FileNotFoundError(
+                f"Opacity directory not found: {self.opacity_path}\n"
+                "Download molecular absorption cross-sections "
+                "compatible with TauREx (e.g. ExoMol HDF5 files).\n"
+                "Place them in './xsecs/' or specify 'opacity_path' "
+                "in the YAML configuration."
+            )
+
+        # Check CIA directory
+        if not self.cia_path.is_dir():
+            raise FileNotFoundError(
+                f"CIA directory not found: {self.cia_path}\n"
+                "Download collision-induced absorption files "
+                "compatible with TauREx (e.g. HITRAN CIA files).\n"
+                "Place them in './cia/hitran/' or specify 'cia_path' "
+                "in the YAML configuration."
+            )
+
+        # Check if directories are empty
+        if not any(self.opacity_path.iterdir()):
+            raise ValueError(
+                f"Opacity directory is empty: {self.opacity_path}"
+            )
+
+        if not any(self.cia_path.iterdir()):
+            raise ValueError(
+                f"CIA directory is empty: {self.cia_path}"
+            )
+
+        # Configure TauREx caches
+        OpacityCache().clear_cache()
+        OpacityCache().set_opacity_path(str(self.opacity_path))
+        CIACache().set_cia_path(str(self.cia_path))
+
+        print("\nATMOSPHERIC DATABASES")
+        print(f"Opacity path: {self.opacity_path}")
+        print(f"CIA path: {self.cia_path}")
 
     def create_transmission_model(self):
         """
@@ -89,7 +144,7 @@ class spectra_retrieval:
         T_profile.initialize_profile(nlayers=self.parameters["n_layers"])
 
         # Define chemistry with fill gasses (H2, He) and molecules (H2O, CH4, CO2, CO)
-        chemistry = TaurexChemistry(fill_gases=['H2','He'], ratio=self.parameters["HeH2_ratio"])
+        chemistry = TaurexChemistry(fill_gases=['H2','He'], ratio=self.parameters["He_H2"])
         chemistry.addGas(ConstantGas('H2O', mix_ratio=self.parameters["H2O"]))
         chemistry.addGas(ConstantGas('CH4', mix_ratio=self.parameters["CH4"]))
         chemistry.addGas(ConstantGas('CO2', mix_ratio=self.parameters["CO2"]))
@@ -133,15 +188,59 @@ class spectra_retrieval:
         self.opt.set_model(self.transmission_model)
         self.opt.set_observed(self.data)
 
-        # Enable which parameters to fit and select hteir prior boundaries
-        self.opt.enable_fit("planet_radius")
-        self.opt.enable_fit("T")
-        self.opt.enable_fit("H2O")
-        self.opt.enable_fit("CO2")
-        self.opt.set_boundary("planet_radius", [0.08,0.20])
-        self.opt.set_boundary("T", [600.,800.])
-        self.opt.set_boundary("H2O", [1e-8,1e-0])
-        self.opt.set_boundary("CO2", [1e-10,1e-1])        
+        # Default fitting parameters and prior boundaries
+        default_fit_parameters = {
+            "planet_radius": [0.08, 0.20],
+            "T": [600.0, 800.0],
+            "H2O": [1e-8, 1e-0],
+            "CO2": [1e-10, 1e-1]
+        }
+
+        # Retrieve fitting parameters from configuration
+        fit_parameters = self.config.get("fit_parameters")
+
+        if fit_parameters is None:
+            fit_parameters = default_fit_parameters
+
+        if not isinstance(fit_parameters, dict) or not fit_parameters:
+            raise ValueError(
+                "'fit_parameters' must be a non-empty dictionary."
+            )
+
+        # Retrieve available fitting parameters from TauREx
+        available_parameters = (
+            self.transmission_model.fittingParameters
+        )
+
+        # Disable all fitting parameters
+        for name in available_parameters:
+            self.opt.disable_fit(name)
+
+        # Enable only the parameters specified in the configuration
+        for name, bounds in fit_parameters.items():
+
+            if name not in available_parameters:
+                raise ValueError(
+                    f"Unknown fitting parameter: {name}\n"
+                    f"Available parameters: "
+                    f"{list(available_parameters.keys())}"
+                )
+
+            if not isinstance(bounds, (list, tuple)) or len(bounds) != 2:
+                raise ValueError(
+                    f"Parameter '{name}' must have two boundaries."
+                )
+
+            lower, upper = map(float, bounds)
+
+            if not lower < upper:
+                raise ValueError(
+                    f"Invalid boundaries for parameter '{name}': "
+                    f"[{lower}, {upper}]"
+                )
+
+            self.opt.enable_fit(name)
+            self.opt.set_boundary(name, [lower, upper])      
 
         print('Fitting parameters (before the retrieval):')
         for param in self.opt.fitting_parameters:
@@ -186,7 +285,7 @@ class spectra_retrieval:
             plt.xscale('log')
             plt.xlabel("Wavelength ($\mu$m)")
             plt.ylabel('$(R_p/R_s)^2$')
-            plt.title('Retrieval result')
+            plt.title(f"Atmospheric retrieval - {self.parameters['planet_name']}")
             plt.legend()
             plt.grid(True, linestyle="--", alpha=0.4)
 

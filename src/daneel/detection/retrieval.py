@@ -16,6 +16,7 @@ from taurex.chemistry import TaurexChemistry, ConstantGas
 from taurex.model import TransmissionModel
 from taurex.contributions import AbsorptionContribution, CIAContribution, RayleighContribution
 from taurex.optimizer.nestle import NestleOptimizer
+from taurex.output.hdf5 import HDF5Output
 
 # Definition of a class implementing atmospheric spectra retrieval
 class spectra_retrieval:
@@ -65,7 +66,7 @@ class spectra_retrieval:
 
         # Import output_path from the configuration file
         output_path = config.get("output_path")
-        self.output = Path(output_path) if output_path is not None else None
+        self.output = Path(output_path) if output_path is not None else Path.cwd()
 
     def configure_cache(self):
 
@@ -177,7 +178,7 @@ class spectra_retrieval:
 
         return self.transmission_model
 
-    def perform_retrieval(self, num_live_points=50, method='multi', tolerance=0.5):
+    def perform_retrieval(self, num_live_points=50, method='multi', tolerance=0.5, save_output=True):
         """
         ...
         """
@@ -245,6 +246,19 @@ class spectra_retrieval:
             for name, info in fit_params.items():
                 print(f"{name}: {info['value']:.4g} (+{info['sigma_p']:.4g} / -{info['sigma_m']:.4g})")
 
+        # Save the retrieval output to an .hdf5 file inside the directory provided in output_path
+        if self.output is not None:
+            if save_output is True:
+                output_h5_path = self.output / "retrieval_output.h5"
+                print(output_h5_path)
+                output_h5 = HDF5Output(str(output_h5_path))
+                output_h5.open()
+                self.opt.write_optimizer(output_h5)
+                output_h5.close()
+                print(f"Retrieval output saved to: {self.output}")
+        else:
+            print("The retrieval output can not be saved because no output path has been provided.")
+
         return self.result
 
     def plot_posterior(self):
@@ -276,10 +290,11 @@ class spectra_retrieval:
             plt.grid(True, linestyle="--", alpha=0.4)
 
             if self.output is not None:
-                plt.savefig(self.output, dpi=180, bbox_inches="tight")
-                print(f"Transit plot saved to: {self.output}")
+                spectrum_plot_path = self.output / "retrieved_spectrum.png"
+                plt.savefig(spectrum_plot_path, dpi=180, bbox_inches="tight")
+                print(f"Transit plot saved to: {spectrum_plot_path}")
             else:
-                print("The retrieved spectrum can not be saved because no output path and filename has been provided.")
+                print("The retrieved spectrum can not be saved because no output path has been provided.")
             plt.show()
 
     def check_prior_bounds(self, fit_parameters):

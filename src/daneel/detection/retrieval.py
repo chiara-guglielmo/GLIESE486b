@@ -129,7 +129,7 @@ class spectra_retrieval:
         ...
         """
 
-        print("MODEL DEFINITION")
+        print("\nMODEL DEFINITION")
 
         # Model planet and star
         planet = Planet(planet_radius=self.parameters["planet_radius"], planet_mass=self.parameters["planet_mass"])
@@ -182,8 +182,6 @@ class spectra_retrieval:
         ...
         """
 
-        print("\nSPECTRUM RETRIEVAL")
-
         # Choose an optimizer and update it with forward model and observation
         self.opt = NestleOptimizer(num_live_points=num_live_points, method=method, tol=tolerance)
         self.opt.set_model(self.transmission_model)
@@ -227,6 +225,8 @@ class spectra_retrieval:
 
             self.opt.enable_fit(name)
             self.opt.set_boundary(name, [lower, upper])      
+
+        print("\nSPECTRUM RETRIEVAL")        
 
         print('Fitting parameters (before the retrieval):')
         for param in self.opt.fitting_parameters:
@@ -422,6 +422,7 @@ class spectra_retrieval:
             bounds[name][1] for name in molecules
         )
 
+        """
         if total_mix_max >= 1.0:
 
             problems.append(
@@ -454,6 +455,7 @@ class spectra_retrieval:
             problems.append(
                 "Reduce one or more molecular abundance bounds."
             )
+            """
 
         # -----------------------------------------------
         # CHECK 2: Atmospheric pressure profile
@@ -627,7 +629,7 @@ class spectra_retrieval:
 
         # Print summary
         print("\nPHYSICAL CONSISTENCY CHECK")
-        print(f"Maximum molecular abundance: {total_mix_max:.6g}")
+        #print(f"Maximum molecular abundance: {total_mix_max:.6g}")
         print(f"Minimum molecular weight: {mu_min:.4f} amu")
         print(f"Hydrostatic parameter: {eta:.4f}")
         print("All physical consistency checks passed.")

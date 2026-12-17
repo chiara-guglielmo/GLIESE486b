@@ -16,6 +16,9 @@ from taurex.chemistry import TaurexChemistry, ConstantGas
 from taurex.model import TransmissionModel
 from taurex.contributions import AbsorptionContribution, CIAContribution, RayleighContribution
 from taurex.optimizer.nestle import NestleOptimizer
+import numpy as np
+import corner
+from taurex.output import HDF5Output
 
 # Definition of a class implementing atmospheric spectra retrieval
 class spectra_retrieval:
@@ -209,7 +212,8 @@ class spectra_retrieval:
             )
 
         # Check physical consistency
-        self.check_prior_bounds(fit_parameters)
+        if not self.check_prior_bounds(fit_parameters):
+            return None
 
         # Retrieve available fitting parameters from TauREx
         available_parameters = (
@@ -233,7 +237,7 @@ class spectra_retrieval:
             print(f'{param.fit_name}: value = {param.value}, bounds = {param.boundaries}')
 
         # Perform the fit
-        self.opt.fit()
+        self.retrieval_output = self.opt.fit()
         taurex.log.disableLogging()
         print('Retrieval complete.')
 
@@ -245,6 +249,8 @@ class spectra_retrieval:
             for name, info in fit_params.items():
                 print(f"{name}: {info['value']:.4g} (+{info['sigma_p']:.4g} / -{info['sigma_m']:.4g})")
 
+        self.save_hdf5()
+
         return self.result
 
     def plot_posterior(self):
@@ -253,6 +259,9 @@ class spectra_retrieval:
         """
 
         self.results = self.perform_retrieval()
+
+        if self.results is None:
+            return
 
         # Define a binner for the spectrum
         binner = self.data.create_binner()
@@ -280,7 +289,115 @@ class spectra_retrieval:
                 print(f"Transit plot saved to: {self.output}")
             else:
                 print("The retrieved spectrum can not be saved because no output path and filename has been provided.")
+
+            # Generate posterior distributions
+            self.plot_corner(solution)
+
             plt.show()
+
+    def plot_corner(self, solution=0):
+
+        print("\nCORNER PLOT")
+
+        # Retrieve posterior samples and their weights
+        samples = np.asarray(self.opt.get_samples(solution))
+        weights = np.asarray(self.opt.get_weights(solution))
+
+        # Retrieve the names of the fitted parameters
+        labels = self.opt.fit_names
+
+        # Check posterior validity
+        if (
+            not np.isfinite(samples).all()
+            or not np.isfinite(weights).all()
+            or np.any(weights < 0)
+            or weights.sum() <= 0
+        ):
+            print("WARNING: Invalid posterior samples or weights.")
+            return
+
+        # Generate the corner plot
+        fig = corner.corner(
+            samples,
+            weights=weights,
+            labels=labels,
+            quantiles=[0.16, 0.50, 0.84],
+            show_titles=True,
+            title_fmt=".3f",
+            color="royalblue",
+            smooth=1.0,
+            bins=50,
+            title_kwargs={"fontsize": 12},
+            range=[0.999] * samples.shape[1]
+        )
+
+        fig.subplots_adjust(top=0.88)
+        fig.suptitle(
+            f"Atmospheric retrieval - {self.parameters['planet_name']}",
+            fontsize=18,
+            y=0.97
+        )
+
+        # Save the corner plot
+        if self.output is not None:
+
+            corner_path = self.output.with_name(
+                f"{self.output.stem}_corner.png"
+            )
+
+            fig.savefig(
+                corner_path,
+                dpi=180,
+                bbox_inches="tight"
+            )
+
+            print(f"Corner plot saved to: {corner_path}")
+
+        return fig
+
+    def save_hdf5(self):
+
+        if self.output is None:
+            return
+
+        # Define the HDF5 output path
+        hdf5_path = self.output.with_name(
+            f"{self.output.stem}_results.hdf5"
+        )
+
+        hdf5_path.parent.mkdir(
+            parents=True,
+            exist_ok=True
+        )
+
+        print("\nSAVING RETRIEVAL RESULTS")
+
+        # Set the model to the best-fit parameters
+        self.opt.update_model(self.result[0][1])
+
+        # Save the retrieval using TauREx's HDF5 writer
+        with HDF5Output(str(hdf5_path)) as output:
+
+            # Save the atmospheric model
+            self.transmission_model.write(output)
+
+            # Save the observed spectrum
+            observed_group = output.create_group("Observed")
+            self.data.write(observed_group)
+
+            # Save optimizer configuration
+            self.opt.write(output)
+
+            # Create the output group
+            output_group = output.create_group("Output")
+
+            # Save the retrieval solutions
+            output_group.store_dictionary(
+                self.retrieval_output,
+                group_name="Solutions"
+            )
+
+        print(f"HDF5 file saved to: {hdf5_path}")
 
     def check_prior_bounds(self, fit_parameters):
 
@@ -322,6 +439,39 @@ class spectra_retrieval:
 
         bounds = {}
         problems = []
+
+        # Ask the user whether to continue if problems are found
+        def confirm_problems():
+
+            if not problems:
+                print("All preflight physical consistency checks passed.")
+                return True
+
+            print("\nWARNING: Potentially invalid prior configuration.")
+
+            for problem in problems:
+                print(problem)
+
+            while True:
+
+                try:
+                    answer = input(
+                        "\nContinue with the retrieval anyway? [yes/no]: "
+                    ).strip().lower()
+
+                except (EOFError, KeyboardInterrupt):
+                    print("\nRetrieval cancelled.")
+                    return False
+
+                if answer in ("yes", "y"):
+                    print("Continuing with the specified priors.")
+                    return True
+
+                if answer in ("no", "n"):
+                    print("Retrieval cancelled.")
+                    return False
+
+                print("Please enter yes or no.")
 
         # Retrieve bounds for free and fixed parameters
         for name in available_parameters:
@@ -410,49 +560,23 @@ class spectra_retrieval:
                 "lower bound for logarithmic fitting."
             )
 
-        # Stop if individual parameters are invalid
-        if problems:
-            raise ValueError("\n".join(problems))
-
         # -----------------------------------------------
         # CHECK 1: Chemical composition
         # -----------------------------------------------
 
-        total_mix_max = sum(
-            bounds[name][1] for name in molecules
+        # Check only the minimum total mixing ratio.
+        # Upper bounds are independent and may sum to more than one.
+
+        total_mix_min = sum(
+            bounds[name][0] for name in molecules
         )
 
-        if total_mix_max >= 1.0:
+        if total_mix_min > 1.0:
 
             problems.append(
-                "Invalid chemical composition.\n"
-                f"Maximum total molecular abundance: "
-                f"{total_mix_max:.6g}\n"
-                "The sum of molecular abundances must be below 1."
-            )
-
-            # Suggest alternative upper bounds
-            for name in molecules:
-
-                if name not in fit_parameters:
-                    continue
-
-                other_gases = sum(
-                    bounds[gas][1]
-                    for gas in molecules
-                    if gas != name
-                )
-
-                suggested_upper = 1.0 - other_gases
-
-                if suggested_upper > bounds[name][0]:
-                    problems.append(
-                        f"  Suggested {name} upper bound: "
-                        f"< {suggested_upper:.6g}"
-                    )
-
-            problems.append(
-                "Reduce one or more molecular abundance bounds."
+                "Invalid chemical composition: "
+                f"minimum total molecular abundance = {total_mix_min:.6g}. "
+                "No physically valid composition exists within these priors."
             )
 
         # -----------------------------------------------
@@ -482,9 +606,30 @@ class spectra_retrieval:
                     f"> {P_top_max:.6g} Pa"
                 )
 
-        # Stop before hydrostatic calculations if necessary
-        if problems:
-            raise ValueError("\n\n".join(problems))
+        # Check whether hydrostatic calculations can be performed
+        hydrostatic_inputs_valid = (
+
+            all(bounds[name][0] > 0 for name in (
+                "T",
+                "planet_radius",
+                "planet_mass",
+                "atm_min_pressure",
+                "atm_max_pressure"
+            ))
+
+            and P_bottom_max > P_top_min
+            and He_H2_min >= 0
+            and all(0 <= bounds[name][0] <= 1 for name in molecules)
+            and total_mix_min <= 1.0
+        )
+
+        if not hydrostatic_inputs_valid:
+
+            problems.append(
+                "Hydrostatic consistency check skipped: invalid inputs."
+            )
+
+            return confirm_problems()
 
         # -----------------------------------------------
         # CHECK 3: Minimum mean molecular weight
@@ -525,17 +670,25 @@ class spectra_retrieval:
         log_pressure_ratio = (
             math.log(P_bottom_max) - math.log(P_top_min)
         )
+        try:
 
-        eta = (
-            k_B * T_max * radius_max * R_J
-            / (G * mass_min * M_J * mu_min * m_u)
-            * log_pressure_ratio
-        )
+            eta = (
+                k_B * T_max * radius_max * R_J
+                / (G * mass_min * M_J * mu_min * m_u)
+                * log_pressure_ratio
+            )
+
+        except ArithmeticError:
+
+            eta = float("nan")
 
         if not math.isfinite(eta):
-            raise ValueError(
+
+            problems.append(
                 "Non-finite hydrostatic consistency parameter."
             )
+
+            return confirm_problems()
 
         if eta >= safety_factor:
 
@@ -614,12 +767,11 @@ class spectra_retrieval:
                 "physical parameters in the YAML configuration."
             )
 
-            raise ValueError("\n".join(problems))
-
         # Check parameters that are unconstrained by this model
         for name in ["planet_distance", "planet_sma", "distance"]:
 
             if name in fit_parameters:
+
                 print(
                     f"WARNING: '{name}' does not constrain the "
                     "transmission spectrum in the current model."
@@ -627,11 +779,11 @@ class spectra_retrieval:
 
         # Print summary
         print("\nPHYSICAL CONSISTENCY CHECK")
-        print(f"Maximum molecular abundance: {total_mix_max:.6g}")
+        print(f"Minimum total molecular abundance: {total_mix_min:.6g}")
         print(f"Minimum molecular weight: {mu_min:.4f} amu")
         print(f"Hydrostatic parameter: {eta:.4f}")
-        print("All physical consistency checks passed.")
-    
+
+        return confirm_problems()
 
 if __name__ == "__main__":
 

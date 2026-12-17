@@ -32,7 +32,7 @@ class spectra_retrieval:
         # Configure atmospheric databases
         self.configure_cache()
 
-        # Import spectrum_path from configuration file and define ad ObservedSpectrum object
+        # Import spectrum_path from configuration file and define an ObservedSpectrum object
         input_path = config.get("spectrum_path")
         spectrum_path = Path(input_path) if input_path is not None else None
         self.data = ObservedSpectrum(spectrum_path) if spectrum_path is not None else None
@@ -178,7 +178,7 @@ class spectra_retrieval:
 
         return self.transmission_model
 
-    def perform_retrieval(self, num_live_points=50, method='multi', tolerance=0.5, save_output=True):
+    def perform_retrieval(self, num_live_points=20, method='multi', tolerance=1., save_output=True):
         """
         ...
         """
@@ -250,10 +250,11 @@ class spectra_retrieval:
         if self.output is not None:
             if save_output is True:
                 output_h5_path = self.output / "retrieval_output.h5"
-                print(output_h5_path)
                 output_h5 = HDF5Output(str(output_h5_path))
                 output_h5.open()
-                self.opt.write_optimizer(output_h5)
+                #self.opt.write(output_h5)
+                #self.opt.write_optimizer(output_h5)
+                self.opt.write_fit(output_h5)
                 output_h5.close()
                 print(f"Retrieval output saved to: {self.output}")
         else:
@@ -292,7 +293,7 @@ class spectra_retrieval:
             if self.output is not None:
                 spectrum_plot_path = self.output / "retrieved_spectrum.png"
                 plt.savefig(spectrum_plot_path, dpi=180, bbox_inches="tight")
-                print(f"Transit plot saved to: {spectrum_plot_path}")
+                print(f"Transit plot saved as: {spectrum_plot_path}")
             else:
                 print("The retrieved spectrum can not be saved because no output path has been provided.")
             plt.show()

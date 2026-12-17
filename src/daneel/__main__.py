@@ -177,7 +177,7 @@ def main():
             "fit_parameters": parameters.get("fit_parameters", None),
             "opacity_path": resolve_path(parameters.get("opacity_path", None)),
             "cia_path": resolve_path(parameters.get("cia_path", None)),
-            "output_path": (str(Path.cwd() / "retrieved_spectrum.png") if args.output else parameters.get("output_path", None))
+            "output_path": (str(Path.cwd()) if args.output else parameters.get("output_path", None))
         }
 
         try:

@@ -182,13 +182,34 @@ class spectra_retrieval:
 
     def perform_retrieval(self, num_live_points=50, method='multi', tolerance=0.5):
         """
-        ...
+        Perform atmospheric retrieval.
         """
 
         print("\nSPECTRUM RETRIEVAL")
 
-        # Choose an optimizer and update it with forward model and observation
-        self.opt = NestleOptimizer(num_live_points=num_live_points, method=method, tol=tolerance)
+        # Retrieve number of live points from configuration
+        configured_live_points = self.config.get("num_live_points")
+
+        if configured_live_points is not None:
+            num_live_points = configured_live_points
+
+        # Validate number of live points
+        if type(num_live_points) is not int or num_live_points < 2:
+            raise ValueError(
+                "'num_live_points' must be an integer greater than 1."
+            )
+
+        self.num_live_points = num_live_points
+
+        print(f"Number of live points: {num_live_points}")
+
+        # Choose an optimizer
+        self.opt = NestleOptimizer(
+            num_live_points=num_live_points,
+            method=method,
+            tol=tolerance
+        )
+
         self.opt.set_model(self.transmission_model)
         self.opt.set_observed(self.data)
 
@@ -236,6 +257,12 @@ class spectra_retrieval:
         for param in self.opt.fitting_parameters:
             print(f'{param.fit_name}: value = {param.value}, bounds = {param.boundaries}')
 
+        # Store input parameter values before retrieval
+        self.input_values = dict(zip(
+            self.opt.fit_names,
+            self.opt.fit_values
+        ))
+
         # Perform the fit
         self.retrieval_output = self.opt.fit()
         taurex.log.disableLogging()
@@ -250,6 +277,8 @@ class spectra_retrieval:
                 print(f"{name}: {info['value']:.4g} (+{info['sigma_p']:.4g} / -{info['sigma_m']:.4g})")
 
         self.save_hdf5()
+        self.save_parameter_comparison()
+
 
         return self.result
 
@@ -784,7 +813,69 @@ class spectra_retrieval:
         print(f"Hydrostatic parameter: {eta:.4f}")
 
         return confirm_problems()
+    
+    def save_parameter_comparison(self):
+        """
+        Save all input parameters and retrieved parameters
+        with their uncertainties.
+        """
 
+        if self.output is None:
+            return
+
+        txt_path = self.output.with_name(
+            f"{self.output.stem}_parameters.txt"
+        )
+
+        txt_path.parent.mkdir(parents=True, exist_ok=True)
+
+        solution = self.retrieval_output["solution0"]
+        fit_params = solution["fit_params"]
+
+        with open(txt_path, "w") as f:
+
+            f.write(
+                f"Atmospheric retrieval - "
+                f"{self.parameters['planet_name']}\n\n"
+            )
+
+            # Save all input parameters
+            f.write("INPUT PARAMETERS\n")
+            f.write("-" * 50 + "\n")
+
+            for name, value in self.parameters.items():
+                f.write(f"{name:<25}: {value}\n")
+
+            # Save retrieved parameters
+            f.write("\n\nRETRIEVED PARAMETERS\n")
+
+            f.write(
+                f"{'Parameter':<20}"
+                f"{'Input':>16}"
+                f"{'Retrieved':>16}"
+                f"{'Error (-)':>16}"
+                f"{'Error (+)':>16}\n"
+            )
+
+            f.write("-" * 84 + "\n")
+
+            for name in self.opt.fit_names:
+
+                initial = self.input_values[name]
+                retrieved = fit_params[name]["value"]
+
+                err_minus = fit_params[name]["sigma_m"]
+                err_plus = fit_params[name]["sigma_p"]
+
+                f.write(
+                    f"{name:<20}"
+                    f"{initial:>16.8g}"
+                    f"{retrieved:>16.8g}"
+                    f"{err_minus:>16.8g}"
+                    f"{err_plus:>16.8g}\n"
+                )
+
+        print(f"Parameter results saved to: {txt_path}")
 if __name__ == "__main__":
 
     # Import data and files of parameters

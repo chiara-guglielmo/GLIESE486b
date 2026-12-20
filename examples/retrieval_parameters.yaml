@@ -4,6 +4,8 @@ opacity_path: null
 cia_path: null
 output_path: null
 
+num_live_points: 50
+
 fitting_parameters:
 
   planet_name: 'GJ 486 b'

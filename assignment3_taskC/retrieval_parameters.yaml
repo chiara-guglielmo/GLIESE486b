@@ -1,0 +1,37 @@
+spectrum_path: "./GJ486b_assignment3_taskA_spectrum.dat"
+
+opacity_path: "/Users/mattia/Desktop/xsecs"
+cia_path: "/Users/mattia/Desktop/cia/hitran"
+output_path: null
+
+num_live_points: 500
+
+fitting_parameters:
+
+  planet_name: 'fake GJ 486 b'
+  planet_radius: 0.115  # In Jupiter radii
+  planet_mass: 0.0088 # In Jupiter masses
+  planet_sma: 0.01714  # Semi-major axis, in AU
+  star_radius: 0.3243  # In solar radii
+
+  T_star: 3300.0  # In Kelvin
+  T_atm: 696.3 #696.3  # In Kelvin
+
+  He_H2: 0.172 # He/H2
+  H2O: 1.767e-06
+  CH4: 5.062e-03
+  CO2: 2.466e-04
+  CO: 3.908e-05
+
+  atm_min_pressure: 1.0  # Top atmospheric pressure, in Pa
+  atm_max_pressure: 1000000.0 # Bottom atmospheric pressure, in Pa
+  n_layers: 50
+
+fit_parameters:
+
+  T: [400.0, 800.0]
+  H2O: [1.0e-8, 1.0e-2]
+  CH4: [1.0e-8, 1.0e-2]
+  CO2: [1.0e-8, 1.0e-2]
+  CO: [1.0e-8, 1.0e-2]
+  planet_radius: [0.05, 0.20]

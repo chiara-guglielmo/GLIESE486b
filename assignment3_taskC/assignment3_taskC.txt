@@ -1,0 +1,30 @@
+Atmospheric retrieval - fake GJ 486 b
+
+INPUT PARAMETERS
+--------------------------------------------------
+planet_name              : fake GJ 486 b
+planet_radius            : 0.115
+planet_mass              : 0.0088
+planet_sma               : 0.01714
+star_temperature         : 3300.0
+star_radius              : 0.3243
+T                        : 696.3
+He_H2                    : 0.172
+H2O                      : 1.767e-06
+CH4                      : 0.005062
+CO2                      : 0.0002466
+CO                       : 3.908e-05
+atm_min_pressure         : 1.0
+atm_max_pressure         : 1000000.0
+n_layers                 : 50
+
+
+RETRIEVED PARAMETERS
+Parameter                      Input       Retrieved       Error (-)       Error (+)
+------------------------------------------------------------------------------------
+planet_radius                  0.115      0.11499942   0.00010222397   0.00010973051
+T                              696.3       696.31114       2.6179673       2.3873549
+log_H2O                   -5.7527635      -5.7195281      0.16358287      0.15186063
+log_CH4                   -2.2956779      -2.2949748    0.0064915692     0.006656004
+log_CO2                   -3.6080069      -3.6080879    0.0089744693    0.0086148203
+log_CO                    -4.4080454      -4.4342997     0.048724899       0.0488649

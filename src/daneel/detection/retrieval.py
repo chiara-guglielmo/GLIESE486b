@@ -22,11 +22,42 @@ from taurex.output import HDF5Output
 
 # Definition of a class implementing atmospheric spectra retrieval
 class spectra_retrieval:
-    """..."""
+    """
+    Perform atmospheric retrieval of exoplanets using transmission
+    spectroscopy and the TauREx radiative transfer framework.
+
+    The class constructs an atmospheric transmission model, performs
+    Bayesian parameter estimation through Nested Sampling, generates
+    posterior distributions, and optionally saves retrieval results
+    and diagnostic plots.
+    """
 
     def __init__(self, config):
         """
-        ...
+        Initialize the atmospheric retrieval framework from a
+        configuration dictionary, configure the molecular opacity
+        databases, load the observed transmission spectrum, and
+        construct the atmospheric forward model.
+
+        Parameters
+        ----------
+        config : dict
+            Configuration dictionary containing the observed spectrum
+            path, planetary and stellar properties, atmospheric
+            composition, fitting parameters, opacity and CIA database
+            paths, retrieval settings, and optional output path.
+
+            Default physical parameters corresponding to GJ 486 b
+            are used when individual parameters are not specified.
+
+        Raises
+        ------
+        FileNotFoundError
+            If a required atmospheric database directory or input
+            spectrum file cannot be found.
+        ValueError
+            If the input spectrum path is not specified or a required
+            atmospheric database directory is empty.
         """
         
         self.config = config
@@ -71,6 +102,26 @@ class spectra_retrieval:
         self.output = Path(output_path) if output_path is not None else None
 
     def configure_cache(self):
+        """
+        Configure the TauREx caches for molecular absorption
+        cross-sections and collision-induced absorption (CIA).
+
+        Database directories are retrieved from the configuration
+        dictionary. If no paths are provided, the current working
+        directory is searched for 'xsecs/' and 'cia/hitran/'.
+
+        Raises
+        ------
+        FileNotFoundError
+            If either atmospheric database directory does not exist.
+        ValueError
+            If either atmospheric database directory is empty.
+
+        Notes
+        -----
+        This method modifies the global TauREx opacity and CIA
+        cache configuration.
+        """
 
         # Retrieve atmospheric database paths from configuration
         opacity_path = self.config.get("opacity_path")
@@ -129,7 +180,23 @@ class spectra_retrieval:
 
     def create_transmission_model(self):
         """
-        ...
+        Construct an atmospheric transmission model using the
+        configured planetary, stellar, and atmospheric parameters.
+
+        The model assumes an isothermal atmosphere with a discretized
+        pressure profile and vertically constant molecular mixing
+        ratios. Molecular hydrogen and helium are used as fill gases,
+        while H2O, CH4, CO2, and CO are included as additional species.
+
+        Molecular absorption, collision-induced absorption, and
+        Rayleigh scattering are included in the radiative transfer
+        calculation.
+
+        Returns
+        -------
+        transmission_model : taurex.model.TransmissionModel
+            Initialized atmospheric transmission model used to
+            calculate synthetic spectra and perform the retrieval.
         """
 
         print("MODEL DEFINITION")
@@ -182,7 +249,43 @@ class spectra_retrieval:
 
     def perform_retrieval(self, num_live_points=50, method='multi', tolerance=0.5):
         """
-        Perform atmospheric retrieval.
+        Perform Bayesian atmospheric retrieval by fitting selected
+        model parameters to the observed transmission spectrum using
+        the Nestle Nested Sampling optimizer.
+
+        The method configures the optimizer, validates the selected
+        prior boundaries, records the initial parameter values,
+        performs the retrieval, and stores the posterior results.
+        Results are optionally saved in HDF5 and TXT formats.
+
+        Parameters
+        ----------
+        num_live_points : int, optional
+            Number of active points maintained by the Nested Sampling
+            algorithm (default is 50). A non-null value specified in
+            the configuration dictionary takes precedence.
+        method : str, optional
+            Sampling method passed to the Nestle optimizer
+            (default is 'multi').
+        tolerance : float, optional
+            Convergence tolerance based on the estimated remaining
+            contribution to the Bayesian evidence (default is 0.5).
+
+        Returns
+        -------
+        result : list or None
+            Retrieval solutions containing the solution indices,
+            estimated MAP parameters, posterior median values,
+            and additional retrieval statistics.
+
+            Returns None if the user decides to cancel the retrieval
+            after the physical consistency checks.
+
+        Raises
+        ------
+        ValueError
+            If the number of live points, fitting parameters, or
+            prior boundaries are invalid.
         """
 
         print("\nSPECTRUM RETRIEVAL")
@@ -284,7 +387,20 @@ class spectra_retrieval:
 
     def plot_posterior(self):
         """
-        ...
+        Perform the atmospheric retrieval and visualize the retrieved
+        transmission spectrum together with the observed spectrum.
+
+        For each retrieval solution, the atmospheric model is evaluated
+        using the optimized parameter values and binned onto the
+        observational wavelength grid. The corresponding posterior
+        corner plot is also generated.
+
+        If an output path is provided, both the retrieved spectrum
+        and the corner plot are saved as image files.
+
+        Returns
+        -------
+        None
         """
 
         self.results = self.perform_retrieval()
@@ -307,7 +423,7 @@ class spectra_retrieval:
                 elinewidth=1, capsize=2, color="royalblue", ecolor="gray")
             plt.plot(binned_wavelenght, binned_trdepth, color="darkorange", lw=2, label='Best fit model')
             plt.xscale('log')
-            plt.xlabel("Wavelength ($\mu$m)")
+            plt.xlabel(r"Wavelength ($\mu$m)")
             plt.ylabel('$(R_p/R_s)^2$')
             plt.title(f"Atmospheric retrieval - {self.parameters['planet_name']}")
             plt.legend()
@@ -325,6 +441,36 @@ class spectra_retrieval:
             plt.show()
 
     def plot_corner(self, solution=0):
+        """
+        Generate a corner plot representing the marginal and joint
+        posterior distributions of the fitted atmospheric parameters.
+
+        Posterior samples are weighted according to their Nested
+        Sampling weights. The plot displays the 16th, 50th, and
+        84th percentiles and uses an equal-tailed plotting range
+        containing 99.9 percent of the marginal posterior probability
+        for each parameter.
+
+        Parameters
+        ----------
+        solution : int, optional
+            Index of the retrieval solution from which posterior
+            samples and weights are extracted (default is 0).
+
+        Returns
+        -------
+        fig : matplotlib.figure.Figure or None
+            Matplotlib figure containing the posterior distributions.
+
+            Returns None if the posterior samples or statistical
+            weights are invalid.
+
+        Notes
+        -----
+        Only directly fitted parameters are included. Derived
+        parameters, such as the mean molecular weight, are not
+        displayed. The figure is optionally saved in PNG format.
+        """
 
         print("\nCORNER PLOT")
 
@@ -385,6 +531,28 @@ class spectra_retrieval:
         return fig
 
     def save_hdf5(self):
+        """
+        Save the atmospheric retrieval results in HDF5 format using
+        the TauREx output framework.
+
+        The output file contains the atmospheric model configuration,
+        observed transmission spectrum, optimizer configuration, and
+        retrieval solutions, including the available posterior
+        samples, statistical weights, spectra, and derived quantities.
+
+        The file is saved in the directory specified by the output
+        path, using the suffix '_results.hdf5'.
+
+        Returns
+        -------
+        None
+
+        Notes
+        -----
+        The method is skipped if no output path is provided.
+        Before saving, the model parameters are updated to the MAP
+        values returned by the first retrieval solution.
+        """
 
         if self.output is None:
             return
@@ -429,6 +597,54 @@ class spectra_retrieval:
         print(f"HDF5 file saved to: {hdf5_path}")
 
     def check_prior_bounds(self, fit_parameters):
+        """
+        Validate the prior boundaries of the selected retrieval
+        parameters and assess the physical consistency of the
+        atmospheric configuration before performing Nested Sampling.
+
+        The method checks parameter validity, molecular abundances,
+        pressure boundaries, duplicated orbital parameters, and
+        potential numerical instabilities associated with the
+        hydrostatic atmospheric model.
+
+        A conservative hydrostatic consistency estimate is calculated
+        using extreme values of the prior boundaries. If potential
+        physical or numerical problems are identified, the user is
+        prompted to continue or cancel the retrieval.
+
+        Parameters
+        ----------
+        fit_parameters : dict
+            Dictionary mapping the names of the selected fitting
+            parameters to their lower and upper prior boundaries,
+            expressed in the corresponding physical units.
+
+            Parameters that are not included in the dictionary are
+            treated as fixed at their current model values.
+
+        Returns
+        -------
+        bool
+            True if the consistency checks pass or the user explicitly
+            accepts the reported warnings. False if the user decides
+            to cancel the retrieval.
+
+        Raises
+        ------
+        ValueError
+            If an unknown fitting parameter is specified, the prior
+            boundaries are incorrectly defined, or non-finite
+            parameter values are encountered.
+
+        Notes
+        -----
+        Independent molecular abundance upper bounds are allowed to
+        sum to more than unity. The hydrostatic consistency estimate
+        is a conservative diagnostic and does not guarantee that all
+        parameter combinations within the prior volume are physically
+        valid or numerically stable.
+        """
+
 
         # Physical constants in SI units
         G = 6.67430e-11
@@ -471,6 +687,18 @@ class spectra_retrieval:
 
         # Ask the user whether to continue if problems are found
         def confirm_problems():
+            """
+            Display the physical consistency warnings collected
+            during prior validation and request user confirmation
+            before continuing with the retrieval.
+
+            Returns
+            -------
+            bool
+                True if no problems are detected or the user accepts
+                the warnings. False if the user rejects the specified
+                configuration or interrupts the confirmation prompt.
+            """
 
             if not problems:
                 print("All preflight physical consistency checks passed.")
@@ -816,8 +1044,28 @@ class spectra_retrieval:
     
     def save_parameter_comparison(self):
         """
-        Save all input parameters and retrieved parameters
-        with their uncertainties.
+        Save the initial atmospheric model parameters and retrieved
+        parameter estimates with their asymmetric posterior
+        uncertainties in a human-readable TXT file.
+
+        The first section contains all configured planetary, stellar,
+        and atmospheric parameters, including those held fixed during
+        the retrieval. The second section reports the initial values,
+        posterior medians, and lower and upper uncertainties of the
+        fitted parameters.
+
+        Returns
+        -------
+        None
+
+        Notes
+        -----
+        Retrieved parameters are reported in the same linear or
+        logarithmic scale used by the optimizer. Initial values
+        represent the model configuration before retrieval and
+        are not necessarily the true physical parameter values.
+
+        The method is skipped if no output path is provided.
         """
 
         if self.output is None:
@@ -879,7 +1127,7 @@ class spectra_retrieval:
 if __name__ == "__main__":
 
     # Import data and files of parameters
-    path = Path(__file__).resolve().with_name("./GJ486b_spectrum_assignment3_taskB.dat")
+    path = Path(__file__).resolve().with_name("GJ486b_spectrum_assignment3_taskB.dat")
     config = {"spectrum_path": path}
     
     # Initialize Spectra Retrieval and call this method

@@ -15,6 +15,23 @@ import pandas as pd
 class Generator(nn.Module):
 
     def __init__(self, input_size=100, ngf=64):
+        """
+        Perform a forward pass through the generator network, transforming
+        latent noise vectors into synthetic images representing light curves
+        and their associated flux uncertainties.
+
+        Parameters
+        ----------
+        x : torch.Tensor
+            Input latent noise vectors containing input_size elements per sample.
+
+        Returns
+        -------
+        torch.Tensor of shape (batch_size, 1, 44, 44)
+            Generated images with values in the range [-1, 1], obtained
+            through the final Tanh activation function.
+        """
+                
         super().__init__()
 
         self.input_size = input_size
@@ -56,7 +73,22 @@ class Generator(nn.Module):
         )
 
     def forward(self, x):
+        """
+        Perform a forward pass through the generator network, transforming
+        latent noise vectors into synthetic images representing light curves
+        and their associated flux uncertainties.
 
+        Parameters
+        ----------
+        x : torch.Tensor
+            Input latent noise vectors containing input_size elements per sample.
+
+        Returns
+        -------
+        torch.Tensor of shape (batch_size, 1, 44, 44)
+            Generated images with values in the range [-1, 1], obtained
+            through the final Tanh activation function.
+        """
         x = x.reshape(-1, self.input_size, 1, 1)
 
         return self.conv_model(x)
@@ -65,6 +97,18 @@ class Generator(nn.Module):
 class Discriminator(nn.Module):
 
     def __init__(self, ndf=32):
+        """
+        Initialize the discriminator network using convolutional layers,
+        batch normalization and LeakyReLU activation functions. The network
+        progressively reduces the spatial dimensions of the input images
+        and produces a single classification logit per sample.
+
+        Parameters
+        ----------
+        ndf : int, optional
+            Base number of feature maps used in the discriminator architecture
+            (default is 32).
+        """
         super().__init__()
 
         self.model = nn.Sequential(
@@ -102,6 +146,21 @@ class Discriminator(nn.Module):
         )
 
     def forward(self, x):
+        """
+        Perform a forward pass through the discriminator network to distinguish
+        real images from synthetic images produced by the generator.
+
+        Parameters
+        ----------
+        x : torch.Tensor of shape (batch_size, 1, 44, 44)
+            Batch of real or generated images.
+
+        Returns
+        -------
+        torch.Tensor of shape (batch_size,)
+            Raw classification logits associated with the input images.
+            Higher values indicate a stronger prediction that the image is real.
+        """
 
         return self.model(x).reshape(-1)
 
@@ -109,6 +168,27 @@ class Discriminator(nn.Module):
 class GAN:
 
     def __init__(self, config):
+        """
+        Initialize the Generative Adversarial Network configuration, validate
+        the input dataset and training hyperparameters, select the computational
+        device and initialize the attributes required for training and generation.
+
+        Parameters
+        ----------
+        config : dict
+            Configuration dictionary containing the dataset path, computational
+            device, optional GAN hyperparameters and number of light curves
+            to generate. Default hyperparameters are used when GAN_params
+            is not specified.
+
+        Raises
+        ------
+        ValueError
+            If the dataset path is not specified or invalid GAN hyperparameters
+            are provided.
+        FileNotFoundError
+            If the specified dataset CSV file does not exist.
+        """
 
         self.config = config
 
@@ -274,7 +354,21 @@ class GAN:
 
 
     @staticmethod
-    def weights_init(m):
+    def weights_init(m):        
+        """
+        Initialize the weights of convolutional and batch normalization layers
+        using normal distributions, following the DCGAN initialization strategy.
+
+        Convolutional weights are initialized with zero mean and a standard
+        deviation of 0.02. Batch normalization weights are initialized with
+        unit mean and a standard deviation of 0.02, while their biases are
+        initialized to zero.
+
+        Parameters
+        ----------
+        m : torch.nn.Module
+            Neural network layer to initialize.
+        """
 
         if isinstance(m, (nn.Conv2d, nn.ConvTranspose2d)):
 
@@ -287,6 +381,13 @@ class GAN:
 
 
     def build_gan(self):
+        """
+        Instantiate the generator and discriminator networks, initialize their
+        weights and transfer both models to the selected computational device.
+
+        Initialize separate Adam optimizers for the two networks, using a
+        discriminator learning rate equal to half the generator learning rate.
+        """
 
         self.generator = Generator(
             input_size=self.noise_dim,
@@ -315,7 +416,30 @@ class GAN:
 
     @staticmethod
     def normalize_images(images):
+        """
+        Normalize the flux and flux uncertainty components of the input images
+        independently using robust scaling, nonlinear transformations and
+        Min-Max normalization.
 
+        Apply an inverse hyperbolic sine transformation to the flux values
+        and a logarithmic transformation to the flux uncertainties to reduce
+        the influence of extreme values. Map both transformed components
+        to the range [-1, 1].
+
+        Parameters
+        ----------
+        images : torch.Tensor of shape (n_samples, 1, 44, 44)
+            Input images containing 968 flux values and 968 associated
+            flux uncertainties per sample.
+
+        Returns
+        -------
+        normalized_images : torch.Tensor of shape (n_samples, 1, 44, 44)
+            Normalized images with values in the range [-1, 1].
+        normalization : dict
+            Scaling and transformation parameters required to restore the
+            original flux and uncertainty values.
+        """
         # Separate flux and uncertainty
         values = images.reshape(-1, 2, 968)
 
@@ -374,6 +498,25 @@ class GAN:
 
     @staticmethod
     def restore_images(images, normalization):
+        """
+        Restore normalized images to their original physical scale by reversing
+        the Min-Max normalization and the nonlinear transformations applied
+        during data preprocessing.
+
+        Parameters
+        ----------
+        images : torch.Tensor of shape (n_samples, 1, 44, 44)
+            Normalized real or generated images.
+        normalization : dict
+            Normalization parameters obtained from the training dataset,
+            including the flux center, scaling factors and transformed ranges.
+
+        Returns
+        -------
+        torch.Tensor of shape (n_samples, 1, 44, 44)
+            Restored images containing flux values and flux uncertainties
+            in their original scale.
+        """
 
         values = images.reshape(-1, 2, 968)
 
@@ -407,6 +550,27 @@ class GAN:
 
 
     def load_data(self):
+        """
+        Load the light curve dataset from a CSV file and select only samples
+        associated with the positive planetary class.
+
+        Validate the flux and uncertainty values, resample each signal from
+        1000 to 968 bins, combine both components into single-channel 44x44
+        images and normalize the resulting training dataset.
+
+        Returns
+        -------
+        torch.Tensor of shape (n_samples, 1, 44, 44)
+            Normalized images containing planetary light curves and their
+            associated flux uncertainties.
+
+        Raises
+        ------
+        ValueError
+            If the dataset does not contain positive samples, required columns
+            are missing, flux values are non-finite or uncertainties are
+            negative or non-finite.
+        """
 
         # Load original CSV
         df = pd.read_csv(self.csv_path)
@@ -518,6 +682,28 @@ class GAN:
 
 
     def train_step(self, images):
+        """
+        Perform one adversarial training step by updating both the discriminator
+        and the generator using binary cross-entropy with logits.
+
+        Train the discriminator on a combined batch of real and generated
+        images to ensure shared batch normalization statistics. Subsequently,
+        update the generator while freezing the discriminator parameters and
+        preventing updates to its batch normalization running statistics.
+
+        Parameters
+        ----------
+        images : torch.Tensor of shape (batch_size, 1, 44, 44)
+            Batch of normalized real images located on the selected
+            computational device.
+
+        Returns
+        -------
+        gen_loss : float
+            Adversarial loss of the generator for the current batch.
+        disc_loss : float
+            Average discriminator loss computed from real and generated images.
+        """
 
         current_batch_size = images.size(0)
 
@@ -644,6 +830,27 @@ class GAN:
 
 
     def train_model(self):
+        """
+        Train the Generative Adversarial Network on the entire positive-class
+        dataset for the configured number of epochs.
+
+        Initialize the networks and optimizers, iterate over the training batches
+        and record the sample-weighted average generator and discriminator
+        losses for each epoch. Set both networks to evaluation mode after
+        completing the training process.
+
+        Returns
+        -------
+        dict
+            Training history containing the average generator and discriminator
+            losses for each epoch.
+
+        Raises
+        ------
+        RuntimeError
+            If a non-finite generator or discriminator loss is encountered
+            during training.
+        """
 
         torch.manual_seed(42)
 
@@ -737,6 +944,16 @@ class GAN:
 
 
     def plot_losses(self):
+        """
+        Plot the evolution of the generator and discriminator adversarial
+        losses throughout the training process.
+
+        Returns
+        -------
+        matplotlib.figure.Figure
+            Figure containing the generator and discriminator losses as
+            functions of the training epoch.
+        """
 
         fig, ax = plt.subplots(
             figsize=(10, 6)
@@ -773,6 +990,34 @@ class GAN:
 
     @torch.no_grad()
     def generate_csv(self, save_path=None):
+        """
+        Generate synthetic light curves and their corresponding flux
+        uncertainties using the trained generator network.
+
+        Restore the generated values to their original scale, resample the
+        signals to the requested number of bins and save the resulting dataset
+        as a CSV file compatible with the exoplanet classification workflow.
+
+        Parameters
+        ----------
+        save_path : str or pathlib.Path, optional
+            Destination path of the generated CSV file. If None, the file
+            is saved as GAN_generated_curves.csv in the current working
+            directory.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Dataset containing the generated light curve identifiers,
+            source metadata, flux values and flux uncertainties.
+
+        Raises
+        ------
+        RuntimeError
+            If the GAN has not been trained.
+        ValueError
+            If the generated flux values or uncertainties are non-finite.
+        """
 
         if not self.trained:
             raise RuntimeError(
@@ -904,6 +1149,24 @@ class GAN:
 
 
     def plot_signals(self, results, n_signals=8):
+        """
+        Plot the first generated light curves in separate subplots, displaying
+        the flux values and their associated uncertainties as shaded regions.
+
+        Parameters
+        ----------
+        results : pandas.DataFrame
+            Dataset containing the generated light curves, their identifiers
+            and associated flux uncertainties.
+        n_signals : int, optional
+            Maximum number of generated light curves to display (default is 8).
+
+        Returns
+        -------
+        matplotlib.figure.Figure
+            Figure containing the selected synthetic light curves and their
+            associated uncertainty bands.
+        """
 
         # Select flux and uncertainty columns
         flux_cols = [
@@ -920,6 +1183,11 @@ class GAN:
         n_signals = min(
             n_signals, len(results)
         )
+
+        if n_signals < 1:
+            raise ValueError(
+                "At least one light curve is required."
+            )
 
         selected = results.iloc[:n_signals]
 
@@ -992,6 +1260,22 @@ class GAN:
 
 
     def save_weights(self, save_path=None):
+        """
+        Save the final generator and discriminator weights together with the
+        normalization parameters and GAN hyperparameters required to reconstruct
+        the trained models.
+
+        Parameters
+        ----------
+        save_path : str or pathlib.Path, optional
+            Destination path of the model file. If None, the weights are saved
+            as GAN_weights.pth in the current working directory.
+
+        Raises
+        ------
+        RuntimeError
+            If the GAN has not been trained.
+        """
 
         if not self.trained:
             raise RuntimeError(
@@ -1031,6 +1315,27 @@ class GAN:
 
 
     def run(self, save=False):
+        """
+        Execute the complete GAN workflow, including model training, loss
+        visualization, synthetic light curve generation and signal visualization.
+
+        Save the generated light curves as a CSV file in the current working
+        directory. Optionally save the generated figures and trained model
+        weights in the same directory.
+
+        Parameters
+        ----------
+        save : bool, optional
+            Whether to save the generated figures and trained model weights
+            (default is False). The generated CSV file is saved regardless
+            of this option.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Dataset containing the generated synthetic light curves and
+            their associated flux uncertainties.
+        """
 
         output_path = Path.cwd()
 
